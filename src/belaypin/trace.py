@@ -4,20 +4,24 @@
 
 The matrix is derived from the requirement tables, their ``Source`` column
 and the ``Traceability`` section of every configured requirement document,
-plus the requirements manifests of imported packages. Stakeholder needs are
-validated when a stakeholder document is configured and cited otherwise.
+plus the requirements manifests of imported projects. Stakeholder needs are
+validated when a stakeholder document is configured or imported and only
+cited otherwise. Manifests of projects that are not installed packages are
+read from committed snapshots that ``belaypin pull`` downloads.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import hashlib
 from importlib import metadata, resources
 import json
 from pathlib import Path
 import re
 from typing import Any
+import urllib.request
 
-from belaypin.config import Config, Export, Import, TraceConfig
+from belaypin.config import Config, Export, Import, Snapshot, TraceConfig
 from belaypin.markdown import parse_tables
 
 TRACE_HEADER = ["Requirement", "Design element", "Verification"]
@@ -60,15 +64,17 @@ class Need:
 
     need_id: str
     statement: str
+    origin: str = ""
 
 
 @dataclass(frozen=True)
 class Imported:
-    """The requirements cited from the manifest of an installed package."""
+    """The requirements and needs cited from the manifest of another project."""
 
     settings: Import
     version: str
     requirements: dict[str, Requirement]
+    needs: dict[str, Need] = field(default_factory=dict)
 
     @property
     def label(self) -> str:
@@ -84,8 +90,10 @@ def _pattern(prefix: str) -> str:
     return prefix.replace("*", "[A-Z0-9]+")
 
 
-def parse_manifest(data: Any, settings: Import, stakeholder_prefix: str) -> dict[str, Requirement]:
-    """Validate a requirements manifest of schema 1 and return its requirements."""
+def parse_manifest(
+    data: Any, settings: Import, stakeholder_prefix: str
+) -> tuple[dict[str, Requirement], dict[str, Need]]:
+    """Validate a requirements manifest of schema 1 and return what ``settings`` imports."""
     where = f"{settings.package} manifest"
     if not isinstance(data, dict):
         raise TraceabilityError(f"{where} must be a JSON object")
@@ -93,6 +101,17 @@ def parse_manifest(data: Any, settings: Import, stakeholder_prefix: str) -> dict
         raise TraceabilityError(f"{where} schema must be {MANIFEST_SCHEMA}")
     if data.get("package") != settings.package:
         raise TraceabilityError(f"{where} package must be {settings.package!r}")
+    requirements = (
+        _manifest_requirements(data, settings, stakeholder_prefix) if settings.prefixes else {}
+    )
+    needs = _manifest_needs(data, settings, stakeholder_prefix) if settings.needs else {}
+    return requirements, needs
+
+
+def _manifest_requirements(
+    data: dict[str, Any], settings: Import, stakeholder_prefix: str
+) -> dict[str, Requirement]:
+    where = f"{settings.package} manifest"
     entries = data.get("requirements")
     if not isinstance(entries, list) or not entries:
         raise TraceabilityError(f"{where} has no requirements")
@@ -128,24 +147,134 @@ def parse_manifest(data: Any, settings: Import, stakeholder_prefix: str) -> dict
     return requirements
 
 
-def load_import(
-    settings: Import, stakeholder_prefix: str, manifest: Path | None = None
-) -> Imported:
-    """Load the manifest of the installed package, or ``manifest`` instead of the packaged one."""
+def _manifest_needs(
+    data: dict[str, Any], settings: Import, stakeholder_prefix: str
+) -> dict[str, Need]:
+    where = f"{settings.package} manifest"
+    entries = data.get("needs")
+    if not isinstance(entries, list) or not entries:
+        raise TraceabilityError(f"{where} has no stakeholder needs")
+    need_re = re.compile(rf"^{re.escape(stakeholder_prefix)}-\d{{3}}$")
+    needs: dict[str, Need] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise TraceabilityError(f"{where}: need must be an object")
+        need_id, statement = entry.get("id"), entry.get("need")
+        if not isinstance(need_id, str) or not need_re.match(need_id):
+            raise TraceabilityError(f"{where}: invalid need ID {need_id!r}")
+        if need_id in needs:
+            raise TraceabilityError(f"{where}: duplicate need {need_id}")
+        if not isinstance(statement, str) or not statement:
+            raise TraceabilityError(f"{where}: {need_id} has no need text")
+        needs[need_id] = Need(need_id, statement, settings.package)
+    return needs
+
+
+def snapshot_digest(manifest: Any) -> str:
+    """SHA-256 of the canonical JSON form of ``manifest``."""
+    canonical = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _source(snapshot: Snapshot) -> dict[str, str]:
+    return {"repository": snapshot.repository, "ref": snapshot.ref, "path": snapshot.path}
+
+
+def _read_snapshot(root: Path, settings: Import, snapshot: Snapshot) -> Any:
     package = settings.package
+    path = root / snapshot.file
     try:
-        version = metadata.version(package)
-        if manifest is None:
-            text = resources.files(package).joinpath(settings.manifest).read_text("utf-8")
+        data = json.loads(path.read_text("utf-8"))
+    except OSError as err:
+        raise TraceabilityError(
+            f"cannot read the {package} snapshot {snapshot.file}: {err.strerror}; "
+            "run `belaypin pull`"
+        ) from err
+    except json.JSONDecodeError as err:
+        raise TraceabilityError(f"{package} snapshot is not valid JSON: {err}") from err
+    if not isinstance(data, dict) or set(data) != {"source", "manifest"}:
+        raise TraceabilityError(f"{package} snapshot must contain only source and manifest")
+    source = data["source"]
+    if not isinstance(source, dict) or {k: v for k, v in source.items() if k != "sha256"} != (
+        _source(snapshot)
+    ):
+        raise TraceabilityError(
+            f"{package} snapshot does not match {snapshot.repository}@{snapshot.ref}; "
+            "run `belaypin pull`"
+        )
+    if source.get("sha256") != snapshot_digest(data["manifest"]):
+        raise TraceabilityError(f"{package} snapshot was modified; run `belaypin pull`")
+    return data["manifest"]
+
+
+def load_import(
+    settings: Import,
+    stakeholder_prefix: str,
+    root: Path,
+    manifest: Path | None = None,
+) -> Imported:
+    """Load the manifest of an imported project.
+
+    The manifest comes from the committed snapshot or the installed package;
+    ``manifest`` replaces either.
+    """
+    package, snapshot = settings.package, settings.snapshot
+    try:
+        version = snapshot.ref if snapshot is not None else metadata.version(package)
+        if manifest is None and snapshot is not None:
+            data = _read_snapshot(root, settings, snapshot)
+        elif manifest is not None:
+            data = _json(package, manifest.read_text("utf-8"))
         else:
-            text = manifest.read_text("utf-8")
+            text = resources.files(package).joinpath(settings.manifest).read_text("utf-8")
+            data = _json(package, text)
     except (metadata.PackageNotFoundError, ModuleNotFoundError, OSError) as err:
         raise TraceabilityError(f"cannot read the {package} requirements manifest: {err}") from err
+    requirements, needs = parse_manifest(data, settings, stakeholder_prefix)
+    return Imported(settings, version, requirements, needs)
+
+
+def _json(package: str, text: str) -> Any:
     try:
-        data = json.loads(text)
+        return json.loads(text)
     except json.JSONDecodeError as err:
         raise TraceabilityError(f"{package} manifest is not valid JSON: {err}") from err
-    return Imported(settings, version, parse_manifest(data, settings, stakeholder_prefix))
+
+
+def _download(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=30) as response:  # noqa: S310 - fixed https URL
+        body: bytes = response.read()
+    return body
+
+
+def pull(config: Config, packages: list[str]) -> list[str]:
+    """Download the snapshots of ``packages`` (all when empty); return the lines to print."""
+    if config.trace is None:
+        raise TraceabilityError("[tool.belaypin.trace] is not configured")
+    snapshots = {
+        item.package: (item, item.snapshot)
+        for item in config.trace.imports
+        if item.snapshot is not None
+    }
+    if unknown := sorted(set(packages) - set(snapshots)):
+        raise TraceabilityError(f"{', '.join(unknown)}: no snapshot import")
+    if not snapshots:
+        raise TraceabilityError("no import has a snapshot")
+    lines: list[str] = []
+    for package in packages or sorted(snapshots):
+        settings, snapshot = snapshots[package]
+        try:
+            data = json.loads(_download(snapshot.url))
+        except (OSError, ValueError) as err:
+            raise TraceabilityError(f"cannot download {snapshot.url}: {err}") from err
+        parse_manifest(data, settings, config.trace.stakeholder_prefix)
+        source = {**_source(snapshot), "sha256": snapshot_digest(data)}
+        path = config.root / snapshot.file
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps({"source": source, "manifest": data}, indent=2, ensure_ascii=False)
+        path.write_text(text + "\n", "utf-8")
+        lines.append(f"{package} {snapshot.ref} -> {snapshot.file}")
+    return lines
 
 
 class Matrix:
@@ -164,11 +293,17 @@ class Matrix:
         references = patterns + [
             _pattern(prefix) for imported in trace.imports for prefix in imported.prefixes
         ]
-        if trace.stakeholders is not None:
+        if self.checked:
             references.append(re.escape(trace.stakeholder_prefix))
         self._reference_re = re.compile(rf"\b(?:{'|'.join(references)})-\d{{3}}\b")
         self.imports: list[Imported] = []
         self.stakeholder_needs: dict[str, Need] = {}
+        self.all_needs: dict[str, Need] = {}
+
+    @property
+    def checked(self) -> bool:
+        """Whether cited needs are validated (a stakeholder document or imported needs)."""
+        return self.trace.stakeholders is not None or any(item.needs for item in self.trace.imports)
 
     @property
     def path(self) -> Path:
@@ -278,7 +413,9 @@ class Matrix:
         """
         manifests = manifests or {}
         self.imports = [
-            load_import(item, self.trace.stakeholder_prefix, manifests.get(item.package))
+            load_import(
+                item, self.trace.stakeholder_prefix, self.config.root, manifests.get(item.package)
+            )
             for item in self.trace.imports
         ]
         requirements, traces = self._read()
@@ -296,12 +433,26 @@ class Matrix:
                 requirement.design.append(row[1])
                 requirement.verification.append(row[2])
         self.stakeholder_needs = self.needs()
-        self._validate(requirements, self.stakeholder_needs)
+        self.all_needs = self._merge_needs(self.stakeholder_needs)
+        self._validate(requirements, self.all_needs)
         return requirements
+
+    def _merge_needs(self, local: dict[str, Need]) -> dict[str, Need]:
+        merged = dict(local)
+        for imported in self.imports:
+            for need_id, need in imported.needs.items():
+                if need_id in merged:
+                    origin = merged[need_id].origin
+                    where = f"by {origin}" if origin else "locally"
+                    raise TraceabilityError(
+                        f"{need_id} defined {where} and by {imported.settings.package}"
+                    )
+                merged[need_id] = need
+        return merged
 
     def _validate(self, requirements: dict[str, Requirement], needs: dict[str, Need]) -> None:
         self._validate_imports(requirements, needs)
-        checked = self.trace.stakeholders is not None
+        checked = self.checked
         for requirement in requirements.values():
             if not requirement.design:
                 raise TraceabilityError(
@@ -315,14 +466,14 @@ class Matrix:
             self._sort_key(requirement)
         self._validate_references(requirements, needs)
         refined = {source for req in self.all(requirements) for source in req.sources}
-        for need in needs:
+        for need in self.stakeholder_needs:
             if need not in refined:
                 raise TraceabilityError(f"{self.trace.stakeholders}: {need} is not refined")
 
     def _validate_imports(
         self, requirements: dict[str, Requirement], needs: dict[str, Need]
     ) -> None:
-        checked = self.trace.stakeholders is not None
+        checked = self.checked
         for imported in self.imports:
             package = imported.settings.package
             if duplicates := sorted(requirements.keys() & imported.requirements.keys()):
@@ -421,6 +572,7 @@ class Matrix:
         rows += [
             (f"{imported.settings.title} ({imported.label})", imported.ordered())
             for imported in self.imports
+            if imported.settings.prefixes
         ]
         for title, group in rows:
             counts = _counts(group)
@@ -429,7 +581,7 @@ class Matrix:
         lines.append("| **Total** | " + " | ".join(f"**{total}**" for total in totals) + " |")
 
         everything = self.all(requirements)
-        if self.trace.stakeholders is None:
+        if not self.checked:
             lines += ["", "## Stakeholder needs cited", ""]
             lines += ["| Need | Refined by |", "| --- | --- |"]
             for need in sorted({source for req in everything for source in req.sources}):
@@ -437,9 +589,14 @@ class Matrix:
         else:
             lines += ["", "## Stakeholder needs coverage", ""]
             lines += ["| Need | Statement | Refined by |", "| --- | --- | --- |"]
-            for record in self.stakeholder_needs.values():
+            for record in self.all_needs.values():
                 refined = _refined(everything, record.need_id)
-                lines.append(f"| {record.need_id} | {record.statement} | {refined} |")
+                if record.origin and not refined:
+                    continue
+                statement = record.statement
+                if record.origin:
+                    statement += f" ({self._origin_label(record.origin)})"
+                lines.append(f"| {record.need_id} | {statement} | {refined} |")
 
         lines += ["", "## Requirements to design and verification", ""]
         lines += [
@@ -455,12 +612,26 @@ class Matrix:
 
         for imported in self.imports:
             settings = imported.settings
+            if not settings.prefixes:
+                continue
             lines += ["", f"## {settings.title} requirements ({imported.label})", ""]
+            snapshot = settings.snapshot
+            origin = (
+                [
+                    f"requirements manifest `{snapshot.path}` of `{snapshot.repository}` "
+                    f"{snapshot.ref},",
+                    f"pinned in `{snapshot.file}`.",
+                ]
+                if snapshot is not None
+                else [
+                    f"requirements manifest `{settings.package}/{settings.manifest}` of the "
+                    f"installed {settings.title.lower()}."
+                ]
+            )
             lines += [
                 f"Owned, designed and verified in the `{settings.package}` repository; "
                 "cited from the",
-                f"requirements manifest `{settings.package}/{settings.manifest}` of the "
-                f"installed {settings.title.lower()}.",
+                *origin,
                 "",
                 "| Requirement | Statement | Source | Status |",
                 "| --- | --- | --- | --- |",
@@ -470,11 +641,18 @@ class Matrix:
                 lines.append(f"| {req.req_id} | {req.statement} | {source} | {req.status} |")
         return "\n".join(lines) + "\n"
 
+    def _origin_label(self, package: str) -> str:
+        return next(item.label for item in self.imports if item.settings.package == package)
+
     def render_manifest(self, requirements: dict[str, Requirement], export: Export) -> str:
         """Render the requirements manifest (schema 1) for consuming projects."""
-        manifest = {
-            "schema": MANIFEST_SCHEMA,
-            "package": export.package,
+        manifest: dict[str, Any] = {"schema": MANIFEST_SCHEMA, "package": export.package}
+        if export.needs:
+            manifest["needs"] = [
+                {"id": need.need_id, "need": need.statement}
+                for need in self.stakeholder_needs.values()
+            ]
+        manifest |= {
             "requirements": [
                 {
                     "id": req.req_id,

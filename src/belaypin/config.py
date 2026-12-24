@@ -16,6 +16,8 @@ VERSION_KINDS = ("pyproject", "package-json", "json", "regex")
 _PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:-(?:[A-Z][A-Z0-9]*|\*))*$")
 _KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _PACKAGE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_REPOSITORY_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 
 
 class ConfigError(Exception):
@@ -38,17 +40,39 @@ class Export:
     file: str
     package: str
     owner: str
+    needs: bool = False
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """A committed copy of a manifest published at ``ref`` of a GitHub repository."""
+
+    file: str
+    repository: str
+    ref: str
+    path: str
+
+    @property
+    def url(self) -> str:
+        """Download URL of the published manifest."""
+        return f"https://raw.githubusercontent.com/{self.repository}/{self.ref}/{self.path}"
 
 
 @dataclass(frozen=True)
 class Import:
-    """Requirements cited from the manifest of an installed package."""
+    """Requirements and needs cited from the manifest of another project.
+
+    The manifest is read from the installed package, or from ``snapshot``.
+    Without ``prefixes`` only the stakeholder needs are imported.
+    """
 
     package: str
     title: str
-    prefixes: tuple[str, ...]
-    owner: str
-    manifest: str
+    prefixes: tuple[str, ...] = ()
+    owner: str | None = None
+    manifest: str = "requirements.json"
+    needs: bool = False
+    snapshot: Snapshot | None = None
 
 
 @dataclass(frozen=True)
@@ -149,6 +173,14 @@ class _Table:
             raise ConfigError(f"{self.where}.{key} must be a non-empty list of strings")
         return tuple(value)
 
+    def boolean(self, key: str) -> bool:
+        value = self._get(key)
+        if value is None:
+            return False
+        if not isinstance(value, bool):
+            raise ConfigError(f"{self.where}.{key} must be true or false")
+        return value
+
     def table(self, key: str) -> _Table | None:
         value = self._get(key)
         return None if value is None else _Table(value, f"{self.where}.{key}")
@@ -206,19 +238,57 @@ def _package(table: _Table) -> str:
 
 
 def _export(table: _Table) -> Export:
-    export = Export(table.string("file"), _package(table), table.string("owner"))
+    export = Export(
+        table.string("file"), _package(table), table.string("owner"), table.boolean("needs")
+    )
     table.done()
     return export
 
 
-def _import(table: _Table) -> Import:
-    imported = Import(
-        package=_package(table),
-        title=table.string("title"),
-        prefixes=_prefixes(table),
-        owner=table.string("owner"),
-        manifest=table.string("manifest", "requirements.json"),
+def _relative(table: _Table, key: str) -> str:
+    value = table.string(key)
+    parts = value.split("/")
+    if value.startswith("/") or "\\" in value or any(part in ("", ".", "..") for part in parts):
+        raise ConfigError(f"{table.where}.{key} must be a relative path without . or ..")
+    return value
+
+
+def _snapshot(table: _Table) -> Snapshot:
+    snapshot = Snapshot(
+        _relative(table, "file"),
+        table.string("repository"),
+        table.string("ref"),
+        _relative(table, "path"),
     )
+    if not _REPOSITORY_RE.match(snapshot.repository):
+        raise ConfigError(f"{table.where}.repository must be OWNER/NAME")
+    if not _REF_RE.match(snapshot.ref) or ".." in snapshot.ref:
+        raise ConfigError(f"{table.where}.ref: invalid ref {snapshot.ref!r}")
+    table.done()
+    return snapshot
+
+
+def _import(table: _Table) -> Import:
+    package, title = _package(table), table.string("title")
+    has_prefixes = table.data.get("prefixes") is not None
+    table.used.update(("prefixes", "owner"))
+    snapshot = table.table("snapshot")
+    if snapshot is not None and table.data.get("manifest") is not None:
+        raise ConfigError(f"{table.where}: manifest and snapshot are mutually exclusive")
+    imported = Import(
+        package=package,
+        title=title,
+        prefixes=_prefixes(table) if has_prefixes else (),
+        owner=table.string("owner") if has_prefixes else None,
+        manifest=table.string("manifest", "requirements.json"),
+        needs=table.boolean("needs"),
+        snapshot=None if snapshot is None else _snapshot(snapshot),
+    )
+    if not has_prefixes:
+        if table.data.get("owner") is not None:
+            raise ConfigError(f"{table.where}.owner requires prefixes")
+        if not imported.needs:
+            raise ConfigError(f"{table.where} imports nothing; set prefixes or needs = true")
     table.done()
     return imported
 
@@ -267,6 +337,8 @@ def _trace(table: _Table, root: Path) -> TraceConfig:
         raise ConfigError(f"{table.where}.matrix must not be a requirement document")
     if config.stakeholders in (*files, config.matrix):
         raise ConfigError(f"{table.where}.stakeholders must be a separate document")
+    if config.export is not None and config.export.needs and config.stakeholders is None:
+        raise ConfigError(f"{table.where}.export.needs requires stakeholders")
     packages = [imported.package for imported in config.imports]
     if len(set(packages)) != len(packages):
         raise ConfigError(f"{table.where}.imports: a package is imported twice")

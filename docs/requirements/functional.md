@@ -36,6 +36,9 @@ SPDX-License-Identifier: MIT
 | FR-TRC-009 | When `order` lists ID prefixes, the matrix shall order the requirements by the first matching prefix and then by ID; belaypin shall reject a requirement that matches no listed prefix. | Existing matrices keep their order. | Should | T | Verified | STK-004 |
 | FR-TRC-010 | When `[tool.belaypin.trace.export]` is configured, `belaypin trace` shall also write a JSON requirements manifest of schema 1 with the package name and, per requirement, its ID, document, text, status, sources and the configured owner; `--check` shall fail when the manifest is stale. | A library ships its requirements to the projects that use it. | Must | T | Verified | STK-001, STK-004 |
 | FR-TRC-011 | For every `[[tool.belaypin.trace.imports]]` package, belaypin shall read and validate the manifest shipped in the installed package, or a file given with `--manifest PACKAGE=PATH`. It shall reject an ID defined both locally and by the package, accept references to its IDs, count it in the summary and stakeholder coverage, and list its requirements in a section titled with the installed version. | A system cites the requirements of the libraries it uses without copying them. | Must | T | Verified | STK-001, STK-004 |
+| FR-TRC-012 | When `export.needs` is true, the manifest shall also list every need of the stakeholder document with its ID and statement, in document order; `export.needs` shall require `stakeholders`. | A project shares the needs its users stated with the projects built on it. | Should | T | Verified | STK-001, STK-004 |
+| FR-TRC-013 | When an import sets `needs = true`, belaypin shall read the needs of its manifest, reject an invalid, duplicate or textless need and a need defined both locally and by another source, accept citations of the imported needs, and list each cited imported need with its source in the stakeholder coverage. An import without `prefixes` shall import needs only and shall not appear in the summary or as a requirements section. | A product cites the needs of the project it serves without copying them. | Should | T | Verified | STK-001, STK-002, STK-004 |
+| FR-TRC-014 | When an import configures `snapshot` (`file`, `repository`, `ref`, `path`), belaypin shall read the manifest from the committed snapshot file instead of an installed package and fail when the snapshot is missing, invalid, recorded for another source or modified; `belaypin pull [PACKAGE ...]` shall download the manifest of the configured `ref` from GitHub, validate it and write the snapshot with its SHA-256. | Projects in other ecosystems import a manifest at a reviewed, pinned version. | Should | T | Verified | STK-001, STK-002 |
 
 ## Versioning
 
@@ -52,7 +55,7 @@ SPDX-License-Identifier: MIT
 
 | ID | Requirement | Rationale | Prio | Verif. | Status | Source |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-CLI-001 | belaypin shall provide the `belaypin` console script and `python -m belaypin` with the subcommands `trace` and `version`, and the `--version` option. | Same interface locally, in Make and in CI. | Must | T | Verified | STK-001 |
+| FR-CLI-001 | belaypin shall provide the `belaypin` console script and `python -m belaypin` with the subcommands `trace`, `pull` and `version`, and the `--version` option. | Same interface locally, in Make and in CI. | Must | T | Verified | STK-001 |
 | FR-CLI-002 | belaypin shall exit with 0 on success and 1 on any reported problem, writing each problem as one `belaypin <command>: <problem>` line to standard error. | Gates and humans read the same output. | Must | T | Verified | STK-002 |
 
 ## Traceability
@@ -67,8 +70,11 @@ SPDX-License-Identifier: MIT
 | FR-TRC-007..009 | `Matrix.needs`, `Matrix.collect`, `Matrix.render` | `tests/test_imports.py`, `tests/test_config.py` |
 | FR-TRC-010 | `Matrix.render_manifest`, `belaypin.trace.run` | `tests/test_imports.py` |
 | FR-TRC-011 | `belaypin.trace.load_import`, `belaypin.trace.parse_manifest`, `Matrix.render` | `tests/test_imports.py`, `tests/test_config.py` |
+| FR-TRC-012 | `Matrix.render_manifest` | `tests/test_snapshots.py`, `tests/test_config.py` |
+| FR-TRC-013 | `belaypin.trace.parse_manifest`, `Matrix.collect`, `Matrix.render` | `tests/test_snapshots.py`, `tests/test_config.py` |
+| FR-TRC-014 | `belaypin.trace.load_import`, `belaypin.trace.pull`, `belaypin.cli` | `tests/test_snapshots.py`, `tests/test_config.py` |
 | FR-VER-001..003 | `belaypin.version.Project` | `tests/test_version.py`, `tests/test_imports.py` |
 | FR-VER-004 | `belaypin.version.check_release_tag` | `tests/test_version.py`, `tests/test_cli.py` |
 | FR-VER-005 | `belaypin.cli`, `Project.show` | `tests/test_cli.py`, `tests/test_imports.py` |
 | FR-VER-006 | `Project.pin` | `tests/test_imports.py` |
-| FR-CLI-001..002 | `belaypin.cli`, `belaypin.__main__` | `tests/test_cli.py` |
+| FR-CLI-001..002 | `belaypin.cli`, `belaypin.__main__` | `tests/test_cli.py`, `tests/test_snapshots.py` |

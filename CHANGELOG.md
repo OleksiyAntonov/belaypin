@@ -19,5 +19,9 @@ All notable changes are documented here. The format follows
   undefined ID references and a configurable requirement `order`.
 - Requirements manifests: `export` writes one for a library, `imports` cites
   the manifest of an installed package (`--manifest` overrides it).
+- Stakeholder needs in manifests: `export.needs` exports them, an import with
+  `needs = true` cites them, also without importing requirements.
+- Manifest snapshots: `imports.snapshot` reads a committed, digest-checked
+  copy of a manifest at a pinned GitHub ref, and `belaypin pull` refreshes it.
 - `belaypin version`: `show`, `check`, `bump`, `release-tag` and `pin` for
   dependency pins checked against installed packages.

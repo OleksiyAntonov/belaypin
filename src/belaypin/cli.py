@@ -41,6 +41,13 @@ def _parser() -> argparse.ArgumentParser:
         help="read an imported package's manifest from PATH instead of the installed package",
     )
 
+    pull_parser = sub.add_parser(
+        "pull", help="download the manifest snapshots of imported projects"
+    )
+    pull_parser.add_argument(
+        "packages", nargs="*", metavar="PACKAGE", help="imported packages (default: all)"
+    )
+
     version_parser = sub.add_parser("version", help="show, check or bump the project version")
     actions = version_parser.add_subparsers(dest="action", required=True)
     actions.add_parser("show", help="print the version")
@@ -109,11 +116,18 @@ def main(argv: list[str] | None = None) -> int:
                 manifests=manifests,
             )
             return _fail("trace", problems) if problems else 0
+        if args.command == "pull":
+            for line in trace.pull(config, args.packages):
+                sys.stdout.write(f"{line}\n")
+            sys.stdout.write("Nothing committed.\n")
+            return 0
         return _version(args, version.Project(config))
     except ConfigError as err:
         return _fail("config", [str(err)])
     except version.VersionError as err:
         return _fail("version", [str(err)])
+    except trace.TraceabilityError as err:
+        return _fail("pull", [str(err)])
 
 
 if __name__ == "__main__":  # pragma: no cover

@@ -11,6 +11,9 @@ import pytest
 from belaypin.config import ConfigError, find_root, load
 from tests.conftest import BASE, TRACE, VERSION, Writer
 
+SNAPSHOT = """\
+snapshot = { file = "needs/w.json", repository = "o/r", ref = "v1.0.0", path = "r.json" }
+"""
 IMPORT = """
 [[tool.belaypin.trace.imports]]
 package = "widgetlib"
@@ -105,6 +108,36 @@ def test_find_root_fails_without_config(tmp_path: Path) -> None:
             "must be a separate document",
         ),
         (BASE + TRACE + IMPORT + IMPORT, "a package is imported twice"),
+        (BASE + TRACE + IMPORT + "needs = 1\n", "needs must be true or false"),
+        (
+            BASE + TRACE + IMPORT.replace('prefixes = ["FR-WID"]\n', ""),
+            "owner requires prefixes",
+        ),
+        (
+            BASE + TRACE + IMPORT.replace('prefixes = ["FR-WID"]\nowner = "Library"\n', ""),
+            "imports nothing",
+        ),
+        (BASE + TRACE + IMPORT + 'manifest = "m.json"\n' + SNAPSHOT, "mutually exclusive"),
+        (BASE + TRACE + IMPORT + SNAPSHOT.replace("o/r", "o r"), "must be OWNER/NAME"),
+        (BASE + TRACE + IMPORT + SNAPSHOT.replace('"v1.0.0"', '"v1..0"'), "invalid ref"),
+        (BASE + TRACE + IMPORT + SNAPSHOT.replace('"v1.0.0"', '"-v"'), "invalid ref"),
+        (
+            BASE + TRACE + IMPORT + SNAPSHOT.replace('"needs/w.json"', '"/abs.json"'),
+            "relative path without",
+        ),
+        (
+            BASE + TRACE + IMPORT + SNAPSHOT.replace('"needs/w.json"', '"a/../b.json"'),
+            "relative path without",
+        ),
+        (
+            BASE + TRACE + IMPORT + SNAPSHOT.replace('"needs/w.json"', '"a\\\\b.json"'),
+            "relative path without",
+        ),
+        (
+            BASE + TRACE + '[tool.belaypin.trace.export]\nfile = "e.json"\npackage = "demo"\n'
+            'owner = "Library"\nneeds = true\n',
+            "export.needs requires stakeholders",
+        ),
         (BASE + TRACE + IMPORT.replace('"widgetlib"', '"widget-lib"'), "invalid package name"),
         (
             BASE + VERSION + '[[tool.belaypin.version.pins]]\npackage = "w"\nfile = "f"\n'

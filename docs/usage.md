@@ -12,6 +12,7 @@ SPDX-License-Identifier: MIT
 | `belaypin trace` | Write the traceability matrix and the configured requirements manifest. |
 | `belaypin trace --check` | Fail if the matrix or manifest is stale or the requirement data is inconsistent; writes nothing. |
 | `belaypin trace --manifest PACKAGE=PATH` | Use the manifest file `PATH` instead of the one installed with `PACKAGE` (repeatable). |
+| `belaypin pull [PACKAGE ...]` | Download the manifests of the snapshot imports (default: all) and rewrite their snapshot files. |
 | `belaypin trace --require-verified` | As `--check`, and fail for every own or imported requirement that is not `Verified` (release gate). |
 | `belaypin version show` | Print the name and version, then each dependency pin with the installed version. |
 | `belaypin version check` | Fail on an invalid version, a differing source or lock file, a pin that differs from the installed package, or a stale changelog. |
@@ -26,7 +27,7 @@ belaypin uses the nearest directory at or above the working directory whose
 same way. Every command exits with 0 on success and 1 on a problem, printing
 one `belaypin <command>: <problem>` line per problem to standard error.
 
-belaypin never commits, tags, pushes or accesses the network.
+belaypin never commits, tags or pushes; only `pull` accesses the network.
 
 ## Configuration
 
@@ -86,7 +87,7 @@ Unknown keys are errors.
 | `order` | document order | ID prefixes (without `*`) giving the order of requirements in the matrix. |
 | `documents` | required | Requirement documents in presentation order. |
 | `export` | none | Requirements manifest to write for consuming projects. |
-| `imports` | none | Installed packages whose requirements manifests are cited. |
+| `imports` | none | Projects whose requirements manifests are cited (installed package or snapshot). |
 
 Each `documents` entry has `file`, `title` and `prefixes`. A prefix such as
 `FR-CFG` matches `FR-CFG-001`; `*` matches one segment, so `NFR-*` matches
@@ -102,8 +103,9 @@ The `stakeholders` document defines needs in tables whose first header cells
 are `ID` and `Need`; further columns are allowed, `Owner` is not. Every
 cited need must exist and every need must be refined by an own or imported
 requirement; the matrix lists each need with its statement. Without
-`stakeholders`, cited needs are listed but not checked. Every requirement
-document and the stakeholder document may mention only defined IDs.
+`stakeholders` and without imported needs, cited needs are listed but not
+checked. Every requirement document and the stakeholder document may mention
+only defined IDs.
 
 ### Sharing requirements between repositories
 
@@ -130,15 +132,40 @@ owner = "Library"
 | `export.file` | required | Manifest path relative to the repository root; ship it in the package. |
 | `export.package` | required | Package name recorded in the manifest. |
 | `export.owner` | required | Owner recorded for every requirement. |
-| `imports.package` | required | Installed import package that contains the manifest. |
+| `export.needs` | `false` | Also export the stakeholder needs; requires `stakeholders`. |
+| `imports.package` | required | Import package name; must equal the manifest's `package`. |
 | `imports.title` | required | Title of the section and summary row, for example `Library`. |
-| `imports.prefixes` | required | ID prefixes the manifest may use. |
-| `imports.owner` | required | Owner every imported requirement must have. |
-| `imports.manifest` | `requirements.json` | Manifest file inside the package. |
+| `imports.prefixes` | none | ID prefixes of the imported requirements; without them only needs are imported. |
+| `imports.owner` | with `prefixes` | Owner every imported requirement must have. |
+| `imports.needs` | `false` | Import the stakeholder needs of the manifest. |
+| `imports.manifest` | `requirements.json` | Manifest file inside the installed package. |
+| `imports.snapshot` | none | Read the manifest from a committed snapshot instead of an installed package. |
 
-The manifest is JSON with `schema` 1, `package` and `requirements`, each with
-`id`, `document`, `requirement`, `status`, `sources` and `owner`. An ID may
-be defined either locally or by an import, never both.
+The manifest is JSON with `schema` 1, `package`, optionally `needs` (each with
+`id` and `need`) and `requirements`, each with `id`, `document`,
+`requirement`, `status`, `sources` and `owner`. An ID may be defined either
+locally or by one import, never twice. Imported needs may be cited like local
+ones; the coverage lists every local need and each cited imported need with
+its source. An import with `needs = true` and no `prefixes` imports needs only.
+
+A project that does not install the other project, for example an npm card of
+a Python integration, imports a snapshot of its published manifest:
+
+```toml
+[[tool.belaypin.trace.imports]]
+package = "widgetlib"
+title = "Library"
+needs = true
+snapshot = { file = "docs/requirements/widgetlib.json", repository = "acme/widgetlib", ref = "v1.4.0", path = "src/widgetlib/requirements.json" }
+```
+
+`belaypin pull` downloads
+`https://raw.githubusercontent.com/<repository>/<ref>/<path>`, validates it and
+writes `file` with the source and the SHA-256 of the manifest. Commit the
+snapshot; `trace` reads it offline and fails when it is missing, modified or
+recorded for another `repository`, `ref` or `path`. To move to a new release,
+change `ref` and run `belaypin pull` again. `file` and `path` are relative
+paths without `.` or `..`; `snapshot` and `manifest` exclude each other.
 
 ### Requirement documents
 

@@ -22,8 +22,8 @@ SPDX-License-Identifier: MIT
   Configuration is read with `tomllib`; Markdown tables are parsed by a small
   dedicated parser.
 - **Edit nothing unexpected** ([NFR-SAFE-001](requirements/non-functional.md)).
-  Only `trace`, `version bump` and `version pin` write files; nothing runs git
-  or the network.
+  Only `trace`, `pull`, `version bump` and `version pin` write files; nothing
+  runs git and only `pull` uses the network.
 - **Self-application** ([NFR-SELF-001](requirements/non-functional.md)). The
   repository is configured with its own `[tool.belaypin]` table.
 
@@ -66,6 +66,13 @@ package with `importlib.resources` and its version with `importlib.metadata`,
 and `parse_manifest` validates it. Imported requirements are cited, not
 copied: they count in the summary and stakeholder coverage, may be referenced
 by local requirements and are listed in a section of their own.
+With `export.needs` the manifest also carries the stakeholder needs; an import
+with `needs = true` merges them with the local needs, so that local
+requirements may cite them. A project outside the library's ecosystem imports
+a committed snapshot instead of an installed package: `pull` downloads the
+manifest of a pinned GitHub ref, validates it with `parse_manifest` and stores
+it with its SHA-256; `load_import` verifies source and digest before use, so
+`trace` stays offline and reproducible.
 The output format equals the former per-repository generator
 ([NFR-COMP-001](requirements/non-functional.md)); a golden test compares it
 byte by byte with the matrix that the former generator produced for a
