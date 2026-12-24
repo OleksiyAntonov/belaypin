@@ -1,0 +1,75 @@
+# SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+# SPDX-License-Identifier: MIT
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# Keep uv run from changing dependencies installed by make ci-deps.
+env:
+  UV_NO_SYNC: "1"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+      - run: make ci-deps
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+      - run: uv run ruff check --output-format=github .
+      - run: uv run ruff format --check .
+      - run: make markdownlint
+      - run: make spell
+      - run: uv run mypy
+      - run: uv run reuse lint
+      # belaypin checks its own process data (self-application).
+      - run: uv run belaypin trace --check
+      - run: uv run belaypin version check
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+      - run: make ci-deps
+      - run: uv run pytest --cov --cov-report=term --cov-report=xml
+      - if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage
+          path: coverage.xml
+
+  build:
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.14"
+      - run: uv build
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dist
+          path: dist/

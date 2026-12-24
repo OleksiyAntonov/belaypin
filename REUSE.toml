@@ -1,0 +1,13 @@
+# SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+# SPDX-License-Identifier: MIT
+version = 1
+
+[[annotations]]
+path = [
+  "**/*.json",
+  "uv.lock",
+  "src/belaypin/py.typed",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 Oleksiy Antonov"
+SPDX-License-Identifier = "MIT"

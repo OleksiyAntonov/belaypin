@@ -1,0 +1,143 @@
+# SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+# SPDX-License-Identifier: MIT
+[project]
+name = "belaypin"
+version = "0.1.0"
+description = "Requirements traceability, release versioning and a unified development process for repositories"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Oleksiy Antonov" }]
+requires-python = ">=3.14"
+dependencies = []
+keywords = ["requirements", "traceability", "release", "versioning", "changelog", "process"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Quality Assurance",
+  "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/OleksiyAntonov/belaypin"
+Documentation = "https://oleksiyantonov.github.io/belaypin/"
+Issues = "https://github.com/OleksiyAntonov/belaypin/issues"
+Changelog = "https://github.com/OleksiyAntonov/belaypin/blob/main/CHANGELOG.md"
+
+[project.scripts]
+belaypin = "belaypin.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.11.30,<0.12"]
+build-backend = "uv_build"
+
+[dependency-groups]
+test = [
+  "pytest==9.2.0",
+  "pytest-cov==7.1.0",
+]
+lint = [
+  "mypy==2.5.0",
+  "reuse==6.3.0",
+  "ruff==0.17.8",
+]
+docs = [
+  "furo==2025.12.19",
+  "myst-parser==5.2.1",
+  "sphinx==9.2.0",
+  "sphinx-autobuild==2025.8.25",
+  "sphinxcontrib-mermaid==2.1.1",
+]
+dev = [{ include-group = "test" }, { include-group = "lint" }, { include-group = "docs" }]
+
+[tool.uv]
+default-groups = ["dev"]
+
+# belaypin manages its own requirements and version (self-application).
+[tool.belaypin]
+product = "`belaypin` package and CLI"
+author = "Oleksiy Antonov"
+copyright = "2026 Oleksiy Antonov"
+license = "MIT"
+
+[tool.belaypin.trace]
+related = "[Requirements overview](index.md), [Design](../design.md)"
+
+[[tool.belaypin.trace.documents]]
+file = "functional.md"
+title = "Functional"
+prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI"]
+
+[[tool.belaypin.trace.documents]]
+file = "non-functional.md"
+title = "Non-functional"
+prefixes = ["NFR-*"]
+
+[[tool.belaypin.trace.documents]]
+file = "constraints.md"
+title = "Constraints"
+prefixes = ["CON"]
+
+[tool.belaypin.version]
+changelog = "CHANGELOG.md"
+
+[[tool.belaypin.version.sources]]
+type = "pyproject"
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+extend-exclude = ["tests/fixtures"]
+
+[tool.ruff.lint]
+select = [
+  "A", "ASYNC", "B", "BLE", "C4", "D", "DTZ", "E", "F", "FURB", "G", "I",
+  "LOG", "N", "PERF", "PIE", "PL", "PT", "PTH", "RET", "RSE", "RUF", "S",
+  "SIM", "SLF", "T20", "TC", "TRY", "UP", "W",
+]
+ignore = [
+  "D203", # one-blank-line-before-class conflicts with D211
+  "D213", # multi-line-summary-second-line conflicts with D212
+  "TRY003", # descriptive exception messages are intended
+  "TC001", "TC002", "TC003", # keep runtime-visible type hints
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "S101", "PLR2004", "SLF001"]
+"docs/**" = ["INP001"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+force-sort-within-sections = true
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.mypy]
+python_version = "3.14"
+strict = true
+files = ["src", "tests"]
+exclude = ["tests/fixtures/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "--strict-markers"
+
+[tool.coverage.run]
+branch = true
+source = ["belaypin"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 95
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "basic"

@@ -1,0 +1,97 @@
+# SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+# SPDX-License-Identifier: MIT
+"""Tests of the ``[tool.belaypin]`` configuration (FR-CFG-001..002)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from belaypin.config import ConfigError, find_root, load
+from tests.conftest import BASE, TRACE, VERSION, Writer
+
+
+def test_load_defaults(project: Writer) -> None:
+    config = load(project())
+    assert config.product == "`demo` tool"
+    assert config.trace is not None
+    assert config.trace.directory == config.root / "docs/requirements"
+    assert config.trace.matrix == "traceability.md"
+    assert config.trace.stakeholder_prefix == "STK"
+    assert config.trace.documents[1].prefixes == ("NFR-*",)
+    assert config.version is not None
+    assert config.version.name == "demo"
+    assert config.version.sources[0].file == "pyproject.toml"
+
+
+def test_sections_are_optional(project: Writer) -> None:
+    config = load(project(BASE))
+    assert config.trace is None
+    assert config.version is None
+
+
+def test_find_root_walks_up(project: Writer) -> None:
+    root = project()
+    nested = root / "docs" / "requirements"
+    assert find_root(nested) == root.resolve()
+
+
+def test_find_root_fails_without_config(tmp_path: Path) -> None:
+    (tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\n')
+    with pytest.raises(ConfigError, match=r"no pyproject.toml with \[tool.belaypin\]"):
+        find_root(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("pyproject", "message"),
+    [
+        ("[project\n", "pyproject.toml"),
+        ('[tool]\nbelaypin = "x"\n', "tool.belaypin must be a table"),
+        (BASE.replace('author = "Jane Doe"\n', ""), r"tool.belaypin.author is required"),
+        (BASE.replace('"Jane Doe"', '" "'), "must be a non-empty string"),
+        (BASE + 'colour = "red"\n', r"unknown key\(s\) colour"),
+        (BASE + TRACE.replace('"FR-DEM"', '"fr-dem"'), "invalid prefix 'fr-dem'"),
+        (BASE + TRACE.replace('"FR-DEM"', '"NFR-*"'), "a prefix is used twice"),
+        (BASE + TRACE.replace('"non-functional.md"', '"functional.md"'), "a file is listed twice"),
+        (BASE + TRACE.replace('prefixes = ["FR-DEM"]', "prefixes = []"), "non-empty list"),
+        (BASE + "[tool.belaypin.trace]\n", "non-empty array of tables"),
+        (
+            BASE
+            + TRACE.replace(
+                "[tool.belaypin.trace]\n", '[tool.belaypin.trace]\nmatrix = "functional.md"\n'
+            ),
+            "must not be a requirement document",
+        ),
+        (
+            BASE
+            + TRACE.replace(
+                "[tool.belaypin.trace]\n", '[tool.belaypin.trace]\nstakeholder-prefix = "S-*"\n'
+            ),
+            "invalid prefix 'S-\\*'",
+        ),
+        (BASE + VERSION.replace('"pyproject"', '"cargo"'), "type must be one of"),
+        (BASE + VERSION.replace('"pyproject"', '"regex"'), r"\.file is required"),
+        (
+            BASE + VERSION.replace('"pyproject"', '"regex"\nfile = "a.py"\npattern = "v"'),
+            "exactly one group",
+        ),
+        (
+            BASE + VERSION.replace('"pyproject"', '"regex"\nfile = "a.py"\npattern = "("'),
+            "pattern: missing",
+        ),
+        (
+            BASE + VERSION.replace('"pyproject"', '"json"\nfile = "m.json"\nkey = "a b"'),
+            "invalid key 'a b'",
+        ),
+    ],
+)
+def test_invalid_configuration(project: Writer, pyproject: str, message: str) -> None:
+    with pytest.raises(ConfigError, match=message):
+        load(project(pyproject))
+
+
+def test_version_name_falls_back_to_product(project: Writer) -> None:
+    config = load(project(BASE.replace('name = "demo"\n', "") + VERSION))
+    assert config.version is not None
+    assert config.version.name == "`demo` tool"

@@ -1,0 +1,92 @@
+# SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+# SPDX-License-Identifier: MIT
+"""Command-line interface of belaypin (FR-CLI-001..002)."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+import sys
+
+from belaypin import __version__, trace, version
+from belaypin.config import ConfigError, find_root, load
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="belaypin",
+        description="Requirements traceability and release versioning for a repository.",
+    )
+    parser.add_argument("--version", action="version", version=f"belaypin {__version__}")
+    parser.add_argument(
+        "--root",
+        type=Path,
+        help="project directory (default: nearest pyproject.toml with [tool.belaypin])",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    trace_parser = sub.add_parser("trace", help="generate or check the traceability matrix")
+    mode = trace_parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="fail if the matrix is stale")
+    mode.add_argument(
+        "--require-verified",
+        action="store_true",
+        help="check the matrix and fail unless every requirement is Verified",
+    )
+
+    version_parser = sub.add_parser("version", help="show, check or bump the project version")
+    actions = version_parser.add_subparsers(dest="action", required=True)
+    actions.add_parser("show", help="print the version")
+    actions.add_parser("check", help="fail on an inconsistent version or changelog")
+    bump_parser = actions.add_parser("bump", help="increment the version and date the changelog")
+    bump_parser.add_argument("part", choices=version.PARTS)
+    tag_parser = actions.add_parser(
+        "release-tag", help="fail unless TAG is the latest release tag (tags read from stdin)"
+    )
+    tag_parser.add_argument("tag")
+    return parser
+
+
+def _fail(command: str, problems: list[str]) -> int:
+    for problem in problems:
+        sys.stderr.write(f"belaypin {command}: {problem}\n")
+    return 1
+
+
+def _version(args: argparse.Namespace, project: version.Project) -> int:
+    name = project.settings.name
+    if args.action == "show":
+        sys.stdout.write(f"{name} {project.read()}\n")
+    elif args.action == "check":
+        if problems := project.check():
+            return _fail("version", problems)
+        sys.stdout.write("Version consistent.\n")
+    elif args.action == "release-tag":
+        tags = sys.stdin.read().split()
+        if problems := version.check_release_tag(args.tag, tags, project.read()):
+            return _fail("version", problems)
+        sys.stdout.write(f"{args.tag} is the latest release tag.\n")
+    else:
+        new = project.bump(args.part)
+        sys.stdout.write(f"{name} {new}; nothing committed or tagged.\n")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run belaypin with ``argv`` and return the exit status."""
+    args = _parser().parse_args(argv)
+    try:
+        root = args.root.resolve() if args.root else find_root(Path.cwd())
+        config = load(root)
+        if args.command == "trace":
+            problems = trace.run(config, check=args.check, require_verified=args.require_verified)
+            return _fail("trace", problems) if problems else 0
+        return _version(args, version.Project(config))
+    except ConfigError as err:
+        return _fail("config", [str(err)])
+    except version.VersionError as err:
+        return _fail("version", [str(err)])
+
+
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

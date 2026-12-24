@@ -1,0 +1,31 @@
+<!--
+SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+SPDX-License-Identifier: MIT
+-->
+
+# Constraints
+
+| Item | Value |
+| --- | --- |
+| Document | Constraints |
+| Product | `belaypin` package and CLI |
+| Version | 0.1.0 |
+| Author | Oleksiy Antonov |
+| ID prefixes | `CON` |
+| Related | [Requirements overview](index.md), [Design](../design.md) |
+
+| ID | Constraint | Rationale | Prio | Verif. | Status | Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| CON-001 | belaypin shall be licensed under MIT and be REUSE compliant. | Usable in public and private repositories. | Must | T | Verified | STK-001 |
+| CON-002 | The configuration shall live in `pyproject.toml` under `[tool.belaypin]`, also in repositories that are not Python projects. | One well-known place, read with `tomllib`. | Must | T | Verified | STK-001 |
+| CON-003 | The core shall contain no logic specific to a domain or ecosystem other than reading version files; domain checks (for example Home Assistant) shall be optional profiles. | belaypin serves any repository. | Must | I | Verified | STK-001 |
+| CON-004 | Releases shall be published only from a `vMAJOR.MINOR.PATCH` tag on `main` by the manually dispatched release workflow, after maintainer approval in the `release` environment. | Every release is reviewed. | Must | I | Verified | STK-003 |
+
+## Traceability
+
+| Requirement | Design element | Verification |
+| --- | --- | --- |
+| CON-001 | `LICENSE`, SPDX headers, `REUSE.toml` | `make reuse` |
+| CON-002 | `belaypin.config` | `tests/test_config.py` |
+| CON-003 | Module layout in [Design](../design.md) | Inspection |
+| CON-004 | `.github/workflows/release.yml` | Inspection |
