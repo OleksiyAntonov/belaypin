@@ -1,23 +1,29 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
-"""Generate and check the requirements traceability matrix (FR-TRC-001..006).
+"""Generate and check the requirements traceability matrix (FR-TRC-001..011).
 
 The matrix is derived from the requirement tables, their ``Source`` column
-and the ``Traceability`` section of every configured requirement document.
-Stakeholder needs are cited, not validated.
+and the ``Traceability`` section of every configured requirement document,
+plus the requirements manifests of imported packages. Stakeholder needs are
+validated when a stakeholder document is configured and cited otherwise.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from importlib import metadata, resources
+import json
 from pathlib import Path
 import re
+from typing import Any
 
-from belaypin.config import Config, TraceConfig
+from belaypin.config import Config, Export, Import, TraceConfig
 from belaypin.markdown import parse_tables
 
 TRACE_HEADER = ["Requirement", "Design element", "Verification"]
 STATUSES = ("Verified", "Implemented", "Open")
+NEED_HEADER = ["ID", "Need"]
+MANIFEST_SCHEMA = 1
 
 _RANGE_RE = re.compile(r"^(?P<prefix>.+-)(?P<start>\d{3})\.\.(?P<end>\d{3})$")
 
@@ -48,6 +54,100 @@ class Requirement:
     verification: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class Need:
+    """One stakeholder need of the stakeholder document."""
+
+    need_id: str
+    statement: str
+
+
+@dataclass(frozen=True)
+class Imported:
+    """The requirements cited from the manifest of an installed package."""
+
+    settings: Import
+    version: str
+    requirements: dict[str, Requirement]
+
+    @property
+    def label(self) -> str:
+        """Title of the package in the matrix, for example ``Library (`pkg` 1.0.0)``."""
+        return f"`{self.settings.package}` {self.version}"
+
+    def ordered(self) -> list[Requirement]:
+        """Return the requirements sorted by ID."""
+        return sorted(self.requirements.values(), key=lambda req: req.req_id)
+
+
+def _pattern(prefix: str) -> str:
+    return prefix.replace("*", "[A-Z0-9]+")
+
+
+def parse_manifest(data: Any, settings: Import, stakeholder_prefix: str) -> dict[str, Requirement]:
+    """Validate a requirements manifest of schema 1 and return its requirements."""
+    where = f"{settings.package} manifest"
+    if not isinstance(data, dict):
+        raise TraceabilityError(f"{where} must be a JSON object")
+    if data.get("schema") != MANIFEST_SCHEMA:
+        raise TraceabilityError(f"{where} schema must be {MANIFEST_SCHEMA}")
+    if data.get("package") != settings.package:
+        raise TraceabilityError(f"{where} package must be {settings.package!r}")
+    entries = data.get("requirements")
+    if not isinstance(entries, list) or not entries:
+        raise TraceabilityError(f"{where} has no requirements")
+    id_re = re.compile(rf"^(?:{'|'.join(map(_pattern, settings.prefixes))})-\d{{3}}$")
+    source_re = re.compile(rf"{re.escape(stakeholder_prefix)}-\d{{3}}")
+    requirements: dict[str, Requirement] = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise TraceabilityError(f"{where}: requirement must be an object")
+        req_id = entry.get("id")
+        if not isinstance(req_id, str) or not id_re.match(req_id):
+            raise TraceabilityError(f"{where}: invalid ID {req_id!r}")
+        if req_id in requirements:
+            raise TraceabilityError(f"{where}: duplicate ID {req_id}")
+        if entry.get("owner") != settings.owner:
+            raise TraceabilityError(f"{where}: {req_id} must be owned by {settings.owner}")
+        statement, status, sources = (
+            entry.get("requirement"),
+            entry.get("status"),
+            entry.get("sources"),
+        )
+        if not isinstance(statement, str) or not statement:
+            raise TraceabilityError(f"{where}: {req_id} has no requirement text")
+        if not isinstance(status, str) or not status:
+            raise TraceabilityError(f"{where}: {req_id} has no status")
+        if not isinstance(sources, list) or not all(
+            isinstance(source, str) and source_re.fullmatch(source) for source in sources
+        ):
+            raise TraceabilityError(f"{where}: {req_id} has invalid sources")
+        requirements[req_id] = Requirement(
+            req_id, "", settings.title, statement, status, list(sources)
+        )
+    return requirements
+
+
+def load_import(
+    settings: Import, stakeholder_prefix: str, manifest: Path | None = None
+) -> Imported:
+    """Load the manifest of the installed package, or ``manifest`` instead of the packaged one."""
+    package = settings.package
+    try:
+        version = metadata.version(package)
+        if manifest is None:
+            text = resources.files(package).joinpath(settings.manifest).read_text("utf-8")
+        else:
+            text = manifest.read_text("utf-8")
+    except (metadata.PackageNotFoundError, ModuleNotFoundError, OSError) as err:
+        raise TraceabilityError(f"cannot read the {package} requirements manifest: {err}") from err
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as err:
+        raise TraceabilityError(f"{package} manifest is not valid JSON: {err}") from err
+    return Imported(settings, version, parse_manifest(data, settings, stakeholder_prefix))
+
+
 class Matrix:
     """Requirements of one project, read according to its configuration."""
 
@@ -56,13 +156,19 @@ class Matrix:
         self.config = config
         self.trace = trace
         patterns = [
-            prefix.replace("*", "[A-Z0-9]+")
-            for document in trace.documents
-            for prefix in document.prefixes
+            _pattern(prefix) for document in trace.documents for prefix in document.prefixes
         ]
         self._prefix_res = [re.compile(rf"^{pattern}-\d{{3}}$") for pattern in patterns]
         self._id_re = re.compile(rf"^(?:{'|'.join(patterns)})-\d{{3}}$")
         self._stakeholder_re = re.compile(rf"{re.escape(trace.stakeholder_prefix)}-\d{{3}}")
+        references = patterns + [
+            _pattern(prefix) for imported in trace.imports for prefix in imported.prefixes
+        ]
+        if trace.stakeholders is not None:
+            references.append(re.escape(trace.stakeholder_prefix))
+        self._reference_re = re.compile(rf"\b(?:{'|'.join(references)})-\d{{3}}\b")
+        self.imports: list[Imported] = []
+        self.stakeholder_needs: dict[str, Need] = {}
 
     @property
     def path(self) -> Path:
@@ -89,12 +195,7 @@ class Matrix:
         requirements: dict[str, Requirement] = {}
         traces: list[tuple[str, list[str]]] = []
         for document in self.trace.documents:
-            path = self.trace.directory / document.file
-            try:
-                text = path.read_text("utf-8")
-            except OSError as err:
-                raise TraceabilityError(f"cannot read {path}: {err.strerror}") from err
-            for header, rows in parse_tables(text):
+            for header, rows in parse_tables(self._text(document.file)):
                 if header == TRACE_HEADER:
                     traces.extend((document.file, row) for row in rows)
                     continue
@@ -133,14 +234,53 @@ class Matrix:
                     )
         return requirements, traces
 
-    def _own_id(self, req_id: str, prefixes: tuple[str, ...]) -> bool:
-        return any(
-            re.match(rf"^{prefix.replace('*', '[A-Z0-9]+')}-\d{{3}}$", req_id)
-            for prefix in prefixes
-        )
+    def _text(self, file_name: str) -> str:
+        path = self.trace.directory / file_name
+        try:
+            return path.read_text("utf-8")
+        except OSError as err:
+            raise TraceabilityError(f"cannot read {path}: {err.strerror}") from err
 
-    def collect(self) -> dict[str, Requirement]:
-        """Read the requirements with their trace links and validate them."""
+    def needs(self) -> dict[str, Need]:
+        """Read the stakeholder needs in document order (empty without a stakeholder document)."""
+        file_name = self.trace.stakeholders
+        if file_name is None:
+            return {}
+        need_re = re.compile(rf"^{re.escape(self.trace.stakeholder_prefix)}-\d{{3}}$")
+        needs: dict[str, Need] = {}
+        for header, rows in parse_tables(self._text(file_name)):
+            if header[:2] != NEED_HEADER:
+                continue
+            if "Owner" in header:
+                raise TraceabilityError(
+                    f"{file_name}: stakeholder table must not have an Owner column"
+                )
+            for row in rows:
+                if len(row) != len(header):
+                    raise TraceabilityError(
+                        f"{file_name}: row {row[0]!r} has {len(row)} cells, expected {len(header)}"
+                    )
+                if not need_re.match(row[0]):
+                    raise TraceabilityError(f"{file_name}: invalid ID {row[0]!r}")
+                if row[0] in needs:
+                    raise TraceabilityError(f"{file_name}: duplicate ID {row[0]}")
+                needs[row[0]] = Need(row[0], row[1])
+        return needs
+
+    def _own_id(self, req_id: str, prefixes: tuple[str, ...]) -> bool:
+        return any(re.match(rf"^{_pattern(prefix)}-\d{{3}}$", req_id) for prefix in prefixes)
+
+    def collect(self, manifests: dict[str, Path] | None = None) -> dict[str, Requirement]:
+        """Read the requirements, needs and imports with their links and validate them.
+
+        ``manifests`` maps an imported package to a manifest file that replaces
+        the packaged one.
+        """
+        manifests = manifests or {}
+        self.imports = [
+            load_import(item, self.trace.stakeholder_prefix, manifests.get(item.package))
+            for item in self.trace.imports
+        ]
         requirements, traces = self._read()
         for file_name, row in traces:
             if len(row) != len(TRACE_HEADER):
@@ -155,14 +295,76 @@ class Matrix:
                     )
                 requirement.design.append(row[1])
                 requirement.verification.append(row[2])
+        self.stakeholder_needs = self.needs()
+        self._validate(requirements, self.stakeholder_needs)
+        return requirements
+
+    def _validate(self, requirements: dict[str, Requirement], needs: dict[str, Need]) -> None:
+        self._validate_imports(requirements, needs)
+        checked = self.trace.stakeholders is not None
         for requirement in requirements.values():
             if not requirement.design:
                 raise TraceabilityError(
                     f"{requirement.document}: {requirement.req_id} is not traced"
                 )
-        return requirements
+            for source in requirement.sources:
+                if checked and source not in needs:
+                    raise TraceabilityError(
+                        f"{requirement.document}: {requirement.req_id} cites unknown {source}"
+                    )
+            self._sort_key(requirement)
+        self._validate_references(requirements, needs)
+        refined = {source for req in self.all(requirements) for source in req.sources}
+        for need in needs:
+            if need not in refined:
+                raise TraceabilityError(f"{self.trace.stakeholders}: {need} is not refined")
+
+    def _validate_imports(
+        self, requirements: dict[str, Requirement], needs: dict[str, Need]
+    ) -> None:
+        checked = self.trace.stakeholders is not None
+        for imported in self.imports:
+            package = imported.settings.package
+            if duplicates := sorted(requirements.keys() & imported.requirements.keys()):
+                raise TraceabilityError(f"{', '.join(duplicates)} defined locally and by {package}")
+            for req in imported.ordered():
+                for source in req.sources:
+                    if checked and source not in needs:
+                        raise TraceabilityError(
+                            f"{package} manifest: {req.req_id} cites unknown {source}"
+                        )
+
+    def _validate_references(
+        self, requirements: dict[str, Requirement], needs: dict[str, Need]
+    ) -> None:
+        known = needs.keys() | requirements.keys()
+        known |= {req_id for imported in self.imports for req_id in imported.requirements}
+        files = [document.file for document in self.trace.documents]
+        if self.trace.stakeholders is not None:
+            files.insert(0, self.trace.stakeholders)
+        for file_name in files:
+            for reference in self._reference_re.findall(self._text(file_name)):
+                if reference not in known:
+                    raise TraceabilityError(
+                        f"{file_name}: unknown requirement reference {reference}"
+                    )
+
+    def all(self, requirements: dict[str, Requirement]) -> list[Requirement]:
+        """Return the own requirements in presentation order, then the imported ones."""
+        return [
+            *self.ordered(requirements),
+            *(req for imported in self.imports for req in imported.ordered()),
+        ]
+
+    def _rank(self, req_id: str) -> int:
+        for index, prefix in enumerate(self.trace.order):
+            if req_id.startswith(f"{prefix}-"):
+                return index
+        raise TraceabilityError(f"{req_id} matches no prefix of the configured order")
 
     def _sort_key(self, requirement: Requirement) -> tuple[int, int, str]:
+        if self.trace.order:
+            return self._rank(requirement.req_id), 0, requirement.req_id
         files = [document.file for document in self.trace.documents]
         rank = next(
             index
@@ -209,22 +411,35 @@ class Matrix:
             "| --- | --- | --- | --- | --- | --- |",
         ]
         totals = [0] * 5
-        for document in self.trace.documents:
-            group = [req for req in ordered if req.document == document.file]
-            counts = [len(group)]
-            counts += [sum(req.status.startswith(status) for req in group) for status in STATUSES]
-            counts.append(counts[0] - sum(counts[1:]))
-            totals = [total + count for total, count in zip(totals, counts, strict=True)]
-            lines.append(
-                f"| [{document.title}]({document.file}) | " + " | ".join(map(str, counts)) + " |"
+        rows = [
+            (
+                f"[{document.title}]({document.file})",
+                [r for r in ordered if r.document == document.file],
             )
+            for document in self.trace.documents
+        ]
+        rows += [
+            (f"{imported.settings.title} ({imported.label})", imported.ordered())
+            for imported in self.imports
+        ]
+        for title, group in rows:
+            counts = _counts(group)
+            totals = [total + count for total, count in zip(totals, counts, strict=True)]
+            lines.append(f"| {title} | " + " | ".join(map(str, counts)) + " |")
         lines.append("| **Total** | " + " | ".join(f"**{total}**" for total in totals) + " |")
 
-        lines += ["", "## Stakeholder needs cited", ""]
-        lines += ["| Need | Refined by |", "| --- | --- |"]
-        for need in sorted({source for req in ordered for source in req.sources}):
-            refined = ", ".join(req.req_id for req in ordered if need in req.sources)
-            lines.append(f"| {need} | {refined} |")
+        everything = self.all(requirements)
+        if self.trace.stakeholders is None:
+            lines += ["", "## Stakeholder needs cited", ""]
+            lines += ["| Need | Refined by |", "| --- | --- |"]
+            for need in sorted({source for req in everything for source in req.sources}):
+                lines.append(f"| {need} | {_refined(everything, need)} |")
+        else:
+            lines += ["", "## Stakeholder needs coverage", ""]
+            lines += ["| Need | Statement | Refined by |", "| --- | --- | --- |"]
+            for record in self.stakeholder_needs.values():
+                refined = _refined(everything, record.need_id)
+                lines.append(f"| {record.need_id} | {record.statement} | {refined} |")
 
         lines += ["", "## Requirements to design and verification", ""]
         lines += [
@@ -237,20 +452,74 @@ class Matrix:
                 f"| {req.req_id} | [{req.title}]({req.document}) | {source} "
                 f"| {req.status} | {_join(req.design)} | {_join(req.verification)} |"
             )
+
+        for imported in self.imports:
+            settings = imported.settings
+            lines += ["", f"## {settings.title} requirements ({imported.label})", ""]
+            lines += [
+                f"Owned, designed and verified in the `{settings.package}` repository; "
+                "cited from the",
+                f"requirements manifest `{settings.package}/{settings.manifest}` of the "
+                f"installed {settings.title.lower()}.",
+                "",
+                "| Requirement | Statement | Source | Status |",
+                "| --- | --- | --- | --- |",
+            ]
+            for req in imported.ordered():
+                source = ", ".join(req.sources) or "—"
+                lines.append(f"| {req.req_id} | {req.statement} | {source} | {req.status} |")
         return "\n".join(lines) + "\n"
+
+    def render_manifest(self, requirements: dict[str, Requirement], export: Export) -> str:
+        """Render the requirements manifest (schema 1) for consuming projects."""
+        manifest = {
+            "schema": MANIFEST_SCHEMA,
+            "package": export.package,
+            "requirements": [
+                {
+                    "id": req.req_id,
+                    "document": req.document,
+                    "requirement": req.statement,
+                    "status": req.status,
+                    "sources": req.sources,
+                    "owner": export.owner,
+                }
+                for req in self.ordered(requirements)
+            ],
+        }
+        return json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+
+
+def _counts(group: list[Requirement]) -> list[int]:
+    counts = [len(group)]
+    counts += [sum(req.status.startswith(status) for req in group) for status in STATUSES]
+    counts.append(counts[0] - sum(counts[1:]))
+    return counts
+
+
+def _refined(requirements: list[Requirement], need: str) -> str:
+    return ", ".join(req.req_id for req in requirements if need in req.sources)
 
 
 def _join(values: list[str]) -> str:
     return "; ".join(dict.fromkeys(values))
 
 
-def run(config: Config, *, check: bool, require_verified: bool) -> list[str]:
-    """Write or check the matrix; return the problems found (empty on success)."""
+def run(
+    config: Config,
+    *,
+    check: bool,
+    require_verified: bool,
+    manifests: dict[str, Path] | None = None,
+) -> list[str]:
+    """Write or check the matrix and manifest; return the problems found (empty on success)."""
     if config.trace is None:
         return ["[tool.belaypin.trace] is not configured"]
     matrix = Matrix(config, config.trace)
+    if unknown := sorted(set(manifests or {}) - {item.package for item in config.trace.imports}):
+        return [f"--manifest: {name} is not an imported package" for name in unknown]
     try:
-        requirements = matrix.collect()
+        requirements = matrix.collect(manifests)
     except TraceabilityError as err:
         return [str(err)]
     problems: list[str] = []
@@ -259,13 +528,20 @@ def run(config: Config, *, check: bool, require_verified: bool) -> list[str]:
             return ["no requirements to verify"]
         problems += [
             f"release requires Verified: {req.req_id}: {req.status!r}"
-            for req in matrix.ordered(requirements)
+            for req in matrix.all(requirements)
             if req.status != "Verified"
         ]
-    content = matrix.render(requirements)
+    outputs = {matrix.path: matrix.render(requirements)}
+    if config.trace.export is not None:
+        outputs[config.root / config.trace.export.file] = matrix.render_manifest(
+            requirements, config.trace.export
+        )
     if check or require_verified:
-        if not matrix.path.is_file() or matrix.path.read_text("utf-8") != content:
-            problems.append(f"{matrix.path} is stale; run `belaypin trace`")
+        for path, content in outputs.items():
+            if not path.is_file() or path.read_text("utf-8") != content:
+                problems.append(f"{path} is stale; run `belaypin trace`")
         return problems
-    matrix.path.write_text(content, "utf-8")
+    for path, content in outputs.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, "utf-8")
     return problems

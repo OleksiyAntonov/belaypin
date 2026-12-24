@@ -22,7 +22,8 @@ SPDX-License-Identifier: MIT
   Configuration is read with `tomllib`; Markdown tables are parsed by a small
   dedicated parser.
 - **Edit nothing unexpected** ([NFR-SAFE-001](requirements/non-functional.md)).
-  Only `trace` and `version bump` write files; nothing runs git or the network.
+  Only `trace`, `version bump` and `version pin` write files; nothing runs git
+  or the network.
 - **Self-application** ([NFR-SELF-001](requirements/non-functional.md)). The
   repository is configured with its own `[tool.belaypin]` table.
 
@@ -52,6 +53,19 @@ flowchart LR
 against the document's prefixes and expands trace rows. `Matrix.render`
 produces the complete matrix text; `trace.run` compares it with the file
 (`--check`) or writes it and adds the release gate (`--require-verified`).
+With a stakeholder document, `Matrix.needs` reads the needs; every need must
+be refined and every cited need must exist. Each document is also scanned for
+mentions of undefined IDs. An optional `order` replaces the document order by
+an order of ID prefixes.
+
+Libraries and systems share requirements through a JSON manifest (schema 1).
+A library configures `export`; `Matrix.render_manifest` writes the manifest,
+typically into the package so that it is installed with it. A system
+configures `imports`; `load_import` reads the manifest of the installed
+package with `importlib.resources` and its version with `importlib.metadata`,
+and `parse_manifest` validates it. Imported requirements are cited, not
+copied: they count in the summary and stakeholder coverage, may be referenced
+by local requirements and are listed in a section of their own.
 The output format equals the former per-repository generator
 ([NFR-COMP-001](requirements/non-functional.md)); a golden test compares it
 byte by byte with the matrix that the former generator produced for a
@@ -64,3 +78,6 @@ synthetic project.
 `Project.bump` computes the new version, releases the changelog and rewrites
 each source with a targeted replacement that preserves the file format.
 `check_release_tag` takes the tag list as input instead of running git.
+Dependency pins tie a system to the library version it was verified with:
+`Project.check` compares each pin with the installed distribution, and
+`Project.pin` rewrites the pin's single pattern group with that version.

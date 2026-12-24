@@ -28,19 +28,25 @@ SPDX-License-Identifier: MIT
 | FR-TRC-001 | belaypin shall read every Markdown table whose first header cell is `ID` and which has a `Status` column in the configured requirement documents as requirements. It shall reject an ID that does not match its document's prefixes, a duplicate ID, a row with a wrong cell count and an `Owner` column. | Requirement tables stay plain Markdown; ownership follows from the repository. | Must | T | Verified | STK-001, STK-004 |
 | FR-TRC-002 | belaypin shall link requirements to design elements and verifications through `Requirement`, `Design element`, `Verification` tables that accept ID lists and ranges (`A-001..003`). It shall reject a trace row outside the requirement's own document, an unknown ID, an invalid range and an untraced requirement. | Every requirement must be implemented and verified somewhere. | Must | T | Verified | STK-002 |
 | FR-TRC-003 | belaypin shall cite the stakeholder needs found in a requirement's `Source` column, using the configured stakeholder prefix (default `STK`). | Needs are refined by requirements, not validated. | Should | T | Verified | STK-001 |
-| FR-TRC-004 | `belaypin trace` shall write the traceability matrix: SPDX header, document table, note, a status summary per document, the cited stakeholder needs and every requirement with its source, status, design elements and verifications, ordered by document, prefix and ID. | One generated, reviewable matrix per repository. | Must | T | Verified | STK-001 |
+| FR-TRC-004 | `belaypin trace` shall write the traceability matrix: SPDX header, document table, note, a status summary per document, the stakeholder needs with the requirements refining them and every requirement with its source, status, design elements and verifications, ordered by document, prefix and ID or by the configured `order`. | One generated, reviewable matrix per repository. | Must | T | Verified | STK-001 |
 | FR-TRC-005 | `belaypin trace --check` shall fail without writing when the committed matrix differs from the generated one or the data is inconsistent. | CI detects drift. | Must | T | Verified | STK-002 |
-| FR-TRC-006 | `belaypin trace --require-verified` shall additionally fail for every requirement whose status is not exactly `Verified`, and when there are no requirements. | Releases contain only verified requirements. | Must | T | Verified | STK-003 |
+| FR-TRC-006 | `belaypin trace --require-verified` shall additionally fail for every requirement, including imported ones, whose status is not exactly `Verified`, and when there are no requirements. | Releases contain only verified requirements. | Must | T | Verified | STK-003 |
+| FR-TRC-007 | When `stakeholders` names a document, belaypin shall read its tables starting with `ID`, `Need` as stakeholder needs and list every need with its statement in the matrix. It shall reject an invalid or duplicate need ID, a wrong cell count, an `Owner` column, a requirement citing an unknown need and a need that no requirement refines. | Every need is refined; no requirement refers to an undefined need. | Must | T | Verified | STK-002, STK-004 |
+| FR-TRC-008 | belaypin shall fail when a requirement document or the stakeholder document mentions an ID with a configured requirement, import or stakeholder prefix that is not defined. | Prose must not refer to requirements that do not exist. | Must | T | Verified | STK-002 |
+| FR-TRC-009 | When `order` lists ID prefixes, the matrix shall order the requirements by the first matching prefix and then by ID; belaypin shall reject a requirement that matches no listed prefix. | Existing matrices keep their order. | Should | T | Verified | STK-004 |
+| FR-TRC-010 | When `[tool.belaypin.trace.export]` is configured, `belaypin trace` shall also write a JSON requirements manifest of schema 1 with the package name and, per requirement, its ID, document, text, status, sources and the configured owner; `--check` shall fail when the manifest is stale. | A library ships its requirements to the projects that use it. | Must | T | Verified | STK-001, STK-004 |
+| FR-TRC-011 | For every `[[tool.belaypin.trace.imports]]` package, belaypin shall read and validate the manifest shipped in the installed package, or a file given with `--manifest PACKAGE=PATH`. It shall reject an ID defined both locally and by the package, accept references to its IDs, count it in the summary and stakeholder coverage, and list its requirements in a section titled with the installed version. | A system cites the requirements of the libraries it uses without copying them. | Must | T | Verified | STK-001, STK-004 |
 
 ## Versioning
 
 | ID | Requirement | Rationale | Prio | Verif. | Status | Source |
 | --- | --- | --- | --- | --- | --- | --- |
 | FR-VER-001 | belaypin shall read the `MAJOR.MINOR.PATCH` version from configured sources of the types `pyproject`, `package-json`, `json` (dotted key) and `regex` (one group). The first source is authoritative; every other source shall equal it. | Repositories keep their version in different files. | Must | T | Verified | STK-001, STK-004 |
-| FR-VER-002 | `belaypin version check` shall fail when the version is not `MAJOR.MINOR.PATCH`, when a source or its lock file (`uv.lock` editable entry, `package-lock.json`) differs, or when the changelog does not start with `## [Unreleased]` followed by dated, strictly descending sections whose newest equals the version. | Version drift is detected in CI. | Must | T | Verified | STK-002 |
+| FR-VER-002 | `belaypin version check` shall fail when the version is not `MAJOR.MINOR.PATCH`, when a source or its lock file (`uv.lock` editable entry, `package-lock.json`) differs, when a configured dependency pin differs from the installed package version, or when the changelog does not start with `## [Unreleased]` followed by dated, strictly descending sections whose newest equals the version. | Version drift is detected in CI. | Must | T | Verified | STK-002 |
 | FR-VER-003 | `belaypin version bump major`, `minor` or `patch` shall refuse an inconsistent project or an empty *Unreleased* section. Otherwise it shall move *Unreleased* into a section dated today and update every source and lock entry in place. It shall not commit or tag. | Releases are prepared reproducibly and reviewed before commit. | Must | T | Verified | STK-003 |
 | FR-VER-004 | `belaypin version release-tag TAG` shall read the existing tags from standard input and fail unless `TAG` is `v<version>`, exists and is the highest `vMAJOR.MINOR.PATCH` tag. | Only the latest release can be published. | Must | T | Verified | STK-003 |
-| FR-VER-005 | `belaypin version show` shall print the configured name and the version. | Scripts and workflows read the version. | Should | T | Verified | STK-001 |
+| FR-VER-005 | `belaypin version show` shall print the configured name and the version, followed by each dependency pin with the installed version. | Scripts and workflows read the version. | Should | T | Verified | STK-001 |
+| FR-VER-006 | `belaypin version pin` shall set every dependency pin configured in `[[tool.belaypin.version.pins]]` (package, file and a pattern with one group) to the version of the installed package. It shall fail when no pin is configured or the package is not installed, and shall not commit. | A system pins exactly the library version it was verified with. | Should | T | Verified | STK-002, STK-004 |
 
 ## Command line
 
@@ -57,8 +63,12 @@ SPDX-License-Identifier: MIT
 | FR-TRC-001 | `belaypin.markdown.parse_tables`, `Matrix.collect` | `tests/test_trace.py` |
 | FR-TRC-002..003 | `Matrix.expand_ids`, `Matrix.collect` | `tests/test_trace.py` |
 | FR-TRC-004 | `Matrix.render` | `tests/test_trace.py` (golden matrix) |
-| FR-TRC-005..006 | `belaypin.trace.run` | `tests/test_trace.py`, `tests/test_cli.py` |
-| FR-VER-001..003 | `belaypin.version.Project` | `tests/test_version.py` |
+| FR-TRC-005..006 | `belaypin.trace.run` | `tests/test_trace.py`, `tests/test_cli.py`, `tests/test_imports.py` |
+| FR-TRC-007..009 | `Matrix.needs`, `Matrix.collect`, `Matrix.render` | `tests/test_imports.py`, `tests/test_config.py` |
+| FR-TRC-010 | `Matrix.render_manifest`, `belaypin.trace.run` | `tests/test_imports.py` |
+| FR-TRC-011 | `belaypin.trace.load_import`, `belaypin.trace.parse_manifest`, `Matrix.render` | `tests/test_imports.py`, `tests/test_config.py` |
+| FR-VER-001..003 | `belaypin.version.Project` | `tests/test_version.py`, `tests/test_imports.py` |
 | FR-VER-004 | `belaypin.version.check_release_tag` | `tests/test_version.py`, `tests/test_cli.py` |
-| FR-VER-005 | `belaypin.cli` | `tests/test_cli.py` |
+| FR-VER-005 | `belaypin.cli`, `Project.show` | `tests/test_cli.py`, `tests/test_imports.py` |
+| FR-VER-006 | `Project.pin` | `tests/test_imports.py` |
 | FR-CLI-001..002 | `belaypin.cli`, `belaypin.__main__` | `tests/test_cli.py` |

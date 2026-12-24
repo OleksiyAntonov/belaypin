@@ -1,22 +1,24 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
-"""Show, check and bump the project version (FR-VER-001..005).
+"""Show, check, bump and pin the project version (FR-VER-001..006).
 
 The project has a Semantic Version ``MAJOR.MINOR.PATCH``. The first
 configured source is authoritative; every other source must equal it. A bump
 turns the *Unreleased* changelog section into a dated version section and
-updates every source in place. Nothing is committed or tagged.
+updates every source in place. Dependency pins must equal the installed
+version of their package; ``pin`` updates them. Nothing is committed or tagged.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+from importlib import metadata
 import json
 from pathlib import Path
 import re
 from typing import Any
 
-from belaypin.config import Config, VersionConfig, VersionSource
+from belaypin.config import Config, Pin, VersionConfig, VersionSource
 
 PARTS = ("major", "minor", "patch")
 UNRELEASED = "## [Unreleased]"
@@ -199,6 +201,57 @@ def check_changelog(text: str, current: str, name: str) -> list[str]:
     return problems
 
 
+def installed(package: str) -> str:
+    """Return the version of the installed distribution ``package``."""
+    try:
+        return metadata.version(package)
+    except metadata.PackageNotFoundError as err:
+        raise VersionError(f"{package} is not installed") from err
+
+
+class _Pin:
+    """One dependency pin in a project file."""
+
+    def __init__(self, root: Path, pin: Pin) -> None:
+        self.pin = pin
+        self.path = root / pin.file
+
+    def _match(self) -> re.Match[str]:
+        try:
+            text = self.path.read_text("utf-8")
+        except OSError as err:
+            raise VersionError(f"{self.pin.file}: cannot read ({err.strerror})") from err
+        try:
+            return _single(re.compile(self.pin.pattern, re.MULTILINE), text, "pin")
+        except VersionError as err:
+            raise VersionError(f"{self.pin.file}: {err}") from err
+
+    def read(self) -> str:
+        """Return the pinned version."""
+        return self._match().group(1)
+
+    def problems(self) -> list[str]:
+        """Return a mismatch between the pin and the installed package, if any."""
+        package = self.pin.package
+        try:
+            pinned, current = self.read(), installed(package)
+        except VersionError as err:
+            return [str(err)]
+        if pinned != current:
+            return [
+                f"{self.pin.file}: pins {package} {pinned}, installed {package} is {current}; "
+                "run `belaypin version pin` or install the pinned version"
+            ]
+        return []
+
+    def update(self) -> str:
+        """Set the pin to the installed version and return it."""
+        current = installed(self.pin.package)
+        parse(current)
+        self.path.write_text(_replace(self._match(), 1, current), "utf-8")
+        return current
+
+
 class Project:
     """The versioned files of one project."""
 
@@ -212,6 +265,7 @@ class Project:
             _File(config.root, source, self.settings.name) for source in self.settings.sources
         ]
         self.changelog = config.root / self.settings.changelog
+        self.pins = [_Pin(config.root, pin) for pin in self.settings.pins]
 
     def read(self) -> str:
         """Return the version of the authoritative (first) source."""
@@ -238,6 +292,8 @@ class Project:
                 problems.append(f"{file.source.file}: version {other} differs from {version}")
         for file in self.files:
             problems += file.lock_problems(version)
+        for pin in self.pins:
+            problems += pin.problems()
         if not self.changelog.is_file():
             problems.append(f"{self.settings.changelog}: missing")
         else:
@@ -259,6 +315,21 @@ class Project:
         for path, content in updates.items():
             path.write_text(content, "utf-8")
         return new
+
+    def show(self) -> list[str]:
+        """Return the name and version, then every pin with the installed version."""
+        lines = [f"{self.settings.name} {self.read()}"]
+        lines += [
+            f"  requires {pin.pin.package} {pin.read()} (installed {installed(pin.pin.package)})"
+            for pin in self.pins
+        ]
+        return lines
+
+    def pin(self) -> list[str]:
+        """Set every pin to the installed version; return one line per pin."""
+        if not self.pins:
+            raise VersionError("no [[tool.belaypin.version.pins]] configured")
+        return [f"{pin.pin.file}: pins {pin.pin.package} {pin.update()}" for pin in self.pins]
 
 
 def check_release_tag(tag: str, tags: list[str], version: str) -> list[str]:

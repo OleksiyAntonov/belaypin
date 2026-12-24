@@ -9,11 +9,13 @@ SPDX-License-Identifier: MIT
 
 | Command | Purpose |
 | --- | --- |
-| `belaypin trace` | Write the traceability matrix. |
-| `belaypin trace --check` | Fail if the matrix is stale or the requirement data is inconsistent; writes nothing. |
-| `belaypin trace --require-verified` | As `--check`, and fail for every requirement that is not `Verified` (release gate). |
-| `belaypin version show` | Print the name and version. |
-| `belaypin version check` | Fail on an invalid version, a differing source or lock file, or a stale changelog. |
+| `belaypin trace` | Write the traceability matrix and the configured requirements manifest. |
+| `belaypin trace --check` | Fail if the matrix or manifest is stale or the requirement data is inconsistent; writes nothing. |
+| `belaypin trace --manifest PACKAGE=PATH` | Use the manifest file `PATH` instead of the one installed with `PACKAGE` (repeatable). |
+| `belaypin trace --require-verified` | As `--check`, and fail for every own or imported requirement that is not `Verified` (release gate). |
+| `belaypin version show` | Print the name and version, then each dependency pin with the installed version. |
+| `belaypin version check` | Fail on an invalid version, a differing source or lock file, a pin that differs from the installed package, or a stale changelog. |
+| `belaypin version pin` | Set every dependency pin to the installed package version. |
 | `belaypin version bump major\|minor\|patch` | Move *Unreleased* into a dated section and update every version source. |
 | `git tag --list \| belaypin version release-tag vX.Y.Z` | Fail unless the tag matches the version and is the latest release tag. |
 | `belaypin --version` | Print the belaypin version. |
@@ -39,6 +41,7 @@ license = "MIT"
 
 [tool.belaypin.trace]
 related = "[Requirements overview](index.md), [Design](../design.md)"
+stakeholders = "index.md"
 
 [[tool.belaypin.trace.documents]]
 file = "functional.md"
@@ -79,11 +82,63 @@ Unknown keys are errors.
 | `related` | `[Requirements overview](index.md)` | *Related* cell of the matrix header. |
 | `note` | standard text | Text of the note admonition in the matrix. |
 | `stakeholder-prefix` | `STK` | Prefix of stakeholder needs cited in `Source` columns. |
+| `stakeholders` | none | Document in `dir` defining the stakeholder needs; enables need checks and coverage. |
+| `order` | document order | ID prefixes (without `*`) giving the order of requirements in the matrix. |
 | `documents` | required | Requirement documents in presentation order. |
+| `export` | none | Requirements manifest to write for consuming projects. |
+| `imports` | none | Installed packages whose requirements manifests are cited. |
 
 Each `documents` entry has `file`, `title` and `prefixes`. A prefix such as
 `FR-CFG` matches `FR-CFG-001`; `*` matches one segment, so `NFR-*` matches
 `NFR-PERF-001`. Each prefix belongs to one document.
+
+With `order = ["FR-SYS", "NFR"]`, requirements starting with `FR-SYS-` come
+first and every `NFR-` requirement follows, each group sorted by ID, whatever
+document defines them.
+
+### Stakeholder needs
+
+The `stakeholders` document defines needs in tables whose first header cells
+are `ID` and `Need`; further columns are allowed, `Owner` is not. Every
+cited need must exist and every need must be refined by an own or imported
+requirement; the matrix lists each need with its statement. Without
+`stakeholders`, cited needs are listed but not checked. Every requirement
+document and the stakeholder document may mention only defined IDs.
+
+### Sharing requirements between repositories
+
+A library writes a requirements manifest; a system that installs the library
+cites it:
+
+```toml
+# Library
+[tool.belaypin.trace.export]
+file = "src/widgetlib/requirements.json"
+package = "widgetlib"
+owner = "Library"
+
+# System
+[[tool.belaypin.trace.imports]]
+package = "widgetlib"
+title = "Library"
+prefixes = ["FR-WID", "NFR-*"]
+owner = "Library"
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `export.file` | required | Manifest path relative to the repository root; ship it in the package. |
+| `export.package` | required | Package name recorded in the manifest. |
+| `export.owner` | required | Owner recorded for every requirement. |
+| `imports.package` | required | Installed import package that contains the manifest. |
+| `imports.title` | required | Title of the section and summary row, for example `Library`. |
+| `imports.prefixes` | required | ID prefixes the manifest may use. |
+| `imports.owner` | required | Owner every imported requirement must have. |
+| `imports.manifest` | `requirements.json` | Manifest file inside the package. |
+
+The manifest is JSON with `schema` 1, `package` and `requirements`, each with
+`id`, `document`, `requirement`, `status`, `sources` and `owner`. An ID may
+be defined either locally or by an import, never both.
 
 ### Requirement documents
 
@@ -102,6 +157,7 @@ example.
 | `name` | `project.name`, else `product` | Name printed by `version show`. |
 | `changelog` | `CHANGELOG.md` | Keep a Changelog file that starts with `## [Unreleased]`. |
 | `sources` | required | Version files; the first is authoritative. |
+| `pins` | none | Dependency pins checked against installed packages. |
 
 | Source `type` | Keys | Reads |
 | --- | --- | --- |
@@ -109,6 +165,16 @@ example.
 | `package-json` | `file` (default `package.json`) | `version`; also checks `package-lock.json`. |
 | `json` | `file`, `key` (dotted, default `version`) | The value at `key`, for example `manifest.json`. |
 | `regex` | `file`, `pattern` (one group) | The single match of `pattern`. |
+
+Each `pins` entry has `package`, `file` and `pattern` with exactly one group
+around the pinned version:
+
+```toml
+[[tool.belaypin.version.pins]]
+package = "widgetlib"
+file = "manifest.json"
+pattern = '"widgetlib==([^"]*)"'
+```
 
 ## Make integration
 

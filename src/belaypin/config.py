@@ -15,6 +15,7 @@ VERSION_KINDS = ("pyproject", "package-json", "json", "regex")
 
 _PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:-(?:[A-Z][A-Z0-9]*|\*))*$")
 _KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+_PACKAGE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 class ConfigError(Exception):
@@ -31,6 +32,26 @@ class Document:
 
 
 @dataclass(frozen=True)
+class Export:
+    """The requirements manifest written for consuming projects."""
+
+    file: str
+    package: str
+    owner: str
+
+
+@dataclass(frozen=True)
+class Import:
+    """Requirements cited from the manifest of an installed package."""
+
+    package: str
+    title: str
+    prefixes: tuple[str, ...]
+    owner: str
+    manifest: str
+
+
+@dataclass(frozen=True)
 class TraceConfig:
     """Settings of ``belaypin trace``."""
 
@@ -40,6 +61,10 @@ class TraceConfig:
     note: str | None
     stakeholder_prefix: str
     documents: tuple[Document, ...]
+    stakeholders: str | None = None
+    order: tuple[str, ...] = ()
+    export: Export | None = None
+    imports: tuple[Import, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -53,12 +78,22 @@ class VersionSource:
 
 
 @dataclass(frozen=True)
+class Pin:
+    """A dependency pin that must equal the installed version of ``package``."""
+
+    package: str
+    file: str
+    pattern: str
+
+
+@dataclass(frozen=True)
 class VersionConfig:
     """Settings of ``belaypin version``."""
 
     name: str
     changelog: str
     sources: tuple[VersionSource, ...]
+    pins: tuple[Pin, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -118,8 +153,10 @@ class _Table:
         value = self._get(key)
         return None if value is None else _Table(value, f"{self.where}.{key}")
 
-    def tables(self, key: str) -> list[_Table]:
+    def tables(self, key: str, *, required: bool = True) -> list[_Table]:
         value = self._get(key)
+        if value is None and not required:
+            return []
         if not isinstance(value, list) or not value:
             raise ConfigError(f"{self.where}.{key} must be a non-empty array of tables")
         return [_Table(item, f"{self.where}.{key}[{index}]") for index, item in enumerate(value)]
@@ -147,13 +184,54 @@ def _read_toml(path: Path) -> dict[str, Any]:
         raise ConfigError(f"{path}: {err}") from err
 
 
-def _document(table: _Table) -> Document:
-    document = Document(table.string("file"), table.string("title"), table.strings("prefixes"))
-    for prefix in document.prefixes:
+def _prefixes(table: _Table) -> tuple[str, ...]:
+    prefixes = table.strings("prefixes")
+    for prefix in prefixes:
         if not _PREFIX_RE.match(prefix):
             raise ConfigError(f"{table.where}.prefixes: invalid prefix {prefix!r}")
+    return prefixes
+
+
+def _document(table: _Table) -> Document:
+    document = Document(table.string("file"), table.string("title"), _prefixes(table))
     table.done()
     return document
+
+
+def _package(table: _Table) -> str:
+    package = table.string("package")
+    if not _PACKAGE_RE.match(package):
+        raise ConfigError(f"{table.where}.package: invalid package name {package!r}")
+    return package
+
+
+def _export(table: _Table) -> Export:
+    export = Export(table.string("file"), _package(table), table.string("owner"))
+    table.done()
+    return export
+
+
+def _import(table: _Table) -> Import:
+    imported = Import(
+        package=_package(table),
+        title=table.string("title"),
+        prefixes=_prefixes(table),
+        owner=table.string("owner"),
+        manifest=table.string("manifest", "requirements.json"),
+    )
+    table.done()
+    return imported
+
+
+def _one_group(table: _Table, key: str) -> str:
+    pattern = table.string(key)
+    try:
+        groups = re.compile(pattern).groups
+    except re.error as err:
+        raise ConfigError(f"{table.where}.{key}: {err}") from err
+    if groups != 1:
+        raise ConfigError(f"{table.where}.{key} must have exactly one group")
+    return pattern
 
 
 def _trace(table: _Table, root: Path) -> TraceConfig:
@@ -167,6 +245,12 @@ def _trace(table: _Table, root: Path) -> TraceConfig:
     stakeholder = table.string("stakeholder-prefix", "STK")
     if not _PREFIX_RE.match(stakeholder) or "*" in stakeholder:
         raise ConfigError(f"{table.where}.stakeholder-prefix: invalid prefix {stakeholder!r}")
+    order = table.strings("order") if table.data.get("order") is not None else ()
+    table.used.add("order")
+    for prefix in order:
+        if not _PREFIX_RE.match(prefix) or "*" in prefix:
+            raise ConfigError(f"{table.where}.order: invalid prefix {prefix!r}")
+    export = table.table("export")
     config = TraceConfig(
         directory=root / table.string("dir", "docs/requirements"),
         matrix=table.string("matrix", "traceability.md"),
@@ -174,9 +258,18 @@ def _trace(table: _Table, root: Path) -> TraceConfig:
         note=table.optional_string("note"),
         stakeholder_prefix=stakeholder,
         documents=documents,
+        stakeholders=table.optional_string("stakeholders"),
+        order=order,
+        export=None if export is None else _export(export),
+        imports=tuple(_import(item) for item in table.tables("imports", required=False)),
     )
     if config.matrix in files:
         raise ConfigError(f"{table.where}.matrix must not be a requirement document")
+    if config.stakeholders in (*files, config.matrix):
+        raise ConfigError(f"{table.where}.stakeholders must be a separate document")
+    packages = [imported.package for imported in config.imports]
+    if len(set(packages)) != len(packages):
+        raise ConfigError(f"{table.where}.imports: a package is imported twice")
     table.done()
     return config
 
@@ -192,15 +285,15 @@ def _source(table: _Table) -> VersionSource:
         if not _KEY_RE.match(source.key):
             raise ConfigError(f"{table.where}.key: invalid key {source.key!r}")
     elif kind == "regex":
-        source = VersionSource(kind, source.file, pattern=table.string("pattern"))
-        try:
-            groups = re.compile(source.pattern).groups
-        except re.error as err:
-            raise ConfigError(f"{table.where}.pattern: {err}") from err
-        if groups != 1:
-            raise ConfigError(f"{table.where}.pattern must have exactly one group")
+        source = VersionSource(kind, source.file, pattern=_one_group(table, "pattern"))
     table.done()
     return source
+
+
+def _pin(table: _Table) -> Pin:
+    pin = Pin(_package(table), table.string("file"), _one_group(table, "pattern"))
+    table.done()
+    return pin
 
 
 def _version(table: _Table, default_name: str) -> VersionConfig:
@@ -208,6 +301,7 @@ def _version(table: _Table, default_name: str) -> VersionConfig:
         name=table.string("name", default_name),
         changelog=table.string("changelog", "CHANGELOG.md"),
         sources=tuple(_source(item) for item in table.tables("sources")),
+        pins=tuple(_pin(item) for item in table.tables("pins", required=False)),
     )
     table.done()
     return config

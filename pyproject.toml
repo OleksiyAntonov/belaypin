@@ -66,6 +66,7 @@ license = "MIT"
 
 [tool.belaypin.trace]
 related = "[Requirements overview](index.md), [Design](../design.md)"
+stakeholders = "index.md"
 
 [[tool.belaypin.trace.documents]]
 file = "functional.md"

@@ -11,6 +11,14 @@ import pytest
 from belaypin.config import ConfigError, find_root, load
 from tests.conftest import BASE, TRACE, VERSION, Writer
 
+IMPORT = """
+[[tool.belaypin.trace.imports]]
+package = "widgetlib"
+title = "Library"
+prefixes = ["FR-WID"]
+owner = "Library"
+"""
+
 
 def test_load_defaults(project: Writer) -> None:
     config = load(project())
@@ -83,6 +91,25 @@ def test_find_root_fails_without_config(tmp_path: Path) -> None:
         (
             BASE + VERSION.replace('"pyproject"', '"json"\nfile = "m.json"\nkey = "a b"'),
             "invalid key 'a b'",
+        ),
+        (
+            BASE
+            + TRACE.replace("[tool.belaypin.trace]\n", '[tool.belaypin.trace]\norder = ["N*"]\n'),
+            "order: invalid prefix 'N\\*'",
+        ),
+        (
+            BASE
+            + TRACE.replace(
+                "[tool.belaypin.trace]\n", '[tool.belaypin.trace]\nstakeholders = "functional.md"\n'
+            ),
+            "must be a separate document",
+        ),
+        (BASE + TRACE + IMPORT + IMPORT, "a package is imported twice"),
+        (BASE + TRACE + IMPORT.replace('"widgetlib"', '"widget-lib"'), "invalid package name"),
+        (
+            BASE + VERSION + '[[tool.belaypin.version.pins]]\npackage = "w"\nfile = "f"\n'
+            'pattern = "w"\n',
+            "pattern must have exactly one group",
         ),
     ],
 )
