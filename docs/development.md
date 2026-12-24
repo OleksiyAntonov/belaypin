@@ -18,7 +18,8 @@ pull requests and passing checks, blocks force-pushes and deletion, and has no
 bypass actors. Keep `dev` as a long-lived branch and protect it from deletion
 with a separate active ruleset, `protect_dev`, targeting only
 `refs/heads/dev`, with no bypass actors. Automatically delete temporary PR
-head branches after merge; the deletion rule preserves `dev`.
+head branches after merge; the deletion rule preserves `dev`. Keep the
+GitHub wiki disabled; documentation lives in `docs/` and GitHub Pages.
 Dependabot version-update PRs target `dev`; promote them to `main` through
 the normal `dev` → `main` pull request after review and validation.
 
