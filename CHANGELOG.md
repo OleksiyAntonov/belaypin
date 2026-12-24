@@ -11,6 +11,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-25
+
 ### Added
 
 - `belaypin trace`: requirement tables, traceability tables and the generated
