@@ -82,7 +82,7 @@ class _File:
             return path.read_text("utf-8")
         except OSError as err:
             raise VersionError(
-                f"{path.relative_to(self.root)}: cannot read ({err.strerror})"
+                f"{path.relative_to(self.root).as_posix()}: cannot read ({err.strerror})"
             ) from err
 
     def _match(self, text: str) -> re.Match[str]:
