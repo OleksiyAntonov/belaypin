@@ -15,6 +15,9 @@ VERSION_KINDS = ("pyproject", "package-json", "json", "regex")
 
 _PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:-(?:[A-Z][A-Z0-9]*|\*))*$")
 _KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+_PACKAGE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_REPOSITORY_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
+_REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 
 
 class ConfigError(Exception):
@@ -31,6 +34,48 @@ class Document:
 
 
 @dataclass(frozen=True)
+class Export:
+    """The requirements manifest written for consuming projects."""
+
+    file: str
+    package: str
+    owner: str
+    needs: bool = False
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """A committed copy of a manifest published at ``ref`` of a GitHub repository."""
+
+    file: str
+    repository: str
+    ref: str
+    path: str
+
+    @property
+    def url(self) -> str:
+        """Download URL of the published manifest."""
+        return f"https://raw.githubusercontent.com/{self.repository}/{self.ref}/{self.path}"
+
+
+@dataclass(frozen=True)
+class Import:
+    """Requirements and needs cited from the manifest of another project.
+
+    The manifest is read from the installed package, or from ``snapshot``.
+    Without ``prefixes`` only the stakeholder needs are imported.
+    """
+
+    package: str
+    title: str
+    prefixes: tuple[str, ...] = ()
+    owner: str | None = None
+    manifest: str = "requirements.json"
+    needs: bool = False
+    snapshot: Snapshot | None = None
+
+
+@dataclass(frozen=True)
 class TraceConfig:
     """Settings of ``belaypin trace``."""
 
@@ -40,6 +85,10 @@ class TraceConfig:
     note: str | None
     stakeholder_prefix: str
     documents: tuple[Document, ...]
+    stakeholders: str | None = None
+    order: tuple[str, ...] = ()
+    export: Export | None = None
+    imports: tuple[Import, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -53,12 +102,22 @@ class VersionSource:
 
 
 @dataclass(frozen=True)
+class Pin:
+    """A dependency pin that must equal the installed version of ``package``."""
+
+    package: str
+    file: str
+    pattern: str
+
+
+@dataclass(frozen=True)
 class VersionConfig:
     """Settings of ``belaypin version``."""
 
     name: str
     changelog: str
     sources: tuple[VersionSource, ...]
+    pins: tuple[Pin, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -114,12 +173,22 @@ class _Table:
             raise ConfigError(f"{self.where}.{key} must be a non-empty list of strings")
         return tuple(value)
 
+    def boolean(self, key: str) -> bool:
+        value = self._get(key)
+        if value is None:
+            return False
+        if not isinstance(value, bool):
+            raise ConfigError(f"{self.where}.{key} must be true or false")
+        return value
+
     def table(self, key: str) -> _Table | None:
         value = self._get(key)
         return None if value is None else _Table(value, f"{self.where}.{key}")
 
-    def tables(self, key: str) -> list[_Table]:
+    def tables(self, key: str, *, required: bool = True) -> list[_Table]:
         value = self._get(key)
+        if value is None and not required:
+            return []
         if not isinstance(value, list) or not value:
             raise ConfigError(f"{self.where}.{key} must be a non-empty array of tables")
         return [_Table(item, f"{self.where}.{key}[{index}]") for index, item in enumerate(value)]
@@ -147,13 +216,92 @@ def _read_toml(path: Path) -> dict[str, Any]:
         raise ConfigError(f"{path}: {err}") from err
 
 
-def _document(table: _Table) -> Document:
-    document = Document(table.string("file"), table.string("title"), table.strings("prefixes"))
-    for prefix in document.prefixes:
+def _prefixes(table: _Table) -> tuple[str, ...]:
+    prefixes = table.strings("prefixes")
+    for prefix in prefixes:
         if not _PREFIX_RE.match(prefix):
             raise ConfigError(f"{table.where}.prefixes: invalid prefix {prefix!r}")
+    return prefixes
+
+
+def _document(table: _Table) -> Document:
+    document = Document(table.string("file"), table.string("title"), _prefixes(table))
     table.done()
     return document
+
+
+def _package(table: _Table) -> str:
+    package = table.string("package")
+    if not _PACKAGE_RE.match(package):
+        raise ConfigError(f"{table.where}.package: invalid package name {package!r}")
+    return package
+
+
+def _export(table: _Table) -> Export:
+    export = Export(
+        table.string("file"), _package(table), table.string("owner"), table.boolean("needs")
+    )
+    table.done()
+    return export
+
+
+def _relative(table: _Table, key: str) -> str:
+    value = table.string(key)
+    parts = value.split("/")
+    if value.startswith("/") or "\\" in value or any(part in ("", ".", "..") for part in parts):
+        raise ConfigError(f"{table.where}.{key} must be a relative path without . or ..")
+    return value
+
+
+def _snapshot(table: _Table) -> Snapshot:
+    snapshot = Snapshot(
+        _relative(table, "file"),
+        table.string("repository"),
+        table.string("ref"),
+        _relative(table, "path"),
+    )
+    if not _REPOSITORY_RE.match(snapshot.repository):
+        raise ConfigError(f"{table.where}.repository must be OWNER/NAME")
+    if not _REF_RE.match(snapshot.ref) or ".." in snapshot.ref:
+        raise ConfigError(f"{table.where}.ref: invalid ref {snapshot.ref!r}")
+    table.done()
+    return snapshot
+
+
+def _import(table: _Table) -> Import:
+    package, title = _package(table), table.string("title")
+    has_prefixes = table.data.get("prefixes") is not None
+    table.used.update(("prefixes", "owner"))
+    snapshot = table.table("snapshot")
+    if snapshot is not None and table.data.get("manifest") is not None:
+        raise ConfigError(f"{table.where}: manifest and snapshot are mutually exclusive")
+    imported = Import(
+        package=package,
+        title=title,
+        prefixes=_prefixes(table) if has_prefixes else (),
+        owner=table.string("owner") if has_prefixes else None,
+        manifest=table.string("manifest", "requirements.json"),
+        needs=table.boolean("needs"),
+        snapshot=None if snapshot is None else _snapshot(snapshot),
+    )
+    if not has_prefixes:
+        if table.data.get("owner") is not None:
+            raise ConfigError(f"{table.where}.owner requires prefixes")
+        if not imported.needs:
+            raise ConfigError(f"{table.where} imports nothing; set prefixes or needs = true")
+    table.done()
+    return imported
+
+
+def _one_group(table: _Table, key: str) -> str:
+    pattern = table.string(key)
+    try:
+        groups = re.compile(pattern).groups
+    except re.error as err:
+        raise ConfigError(f"{table.where}.{key}: {err}") from err
+    if groups != 1:
+        raise ConfigError(f"{table.where}.{key} must have exactly one group")
+    return pattern
 
 
 def _trace(table: _Table, root: Path) -> TraceConfig:
@@ -167,6 +315,12 @@ def _trace(table: _Table, root: Path) -> TraceConfig:
     stakeholder = table.string("stakeholder-prefix", "STK")
     if not _PREFIX_RE.match(stakeholder) or "*" in stakeholder:
         raise ConfigError(f"{table.where}.stakeholder-prefix: invalid prefix {stakeholder!r}")
+    order = table.strings("order") if table.data.get("order") is not None else ()
+    table.used.add("order")
+    for prefix in order:
+        if not _PREFIX_RE.match(prefix) or "*" in prefix:
+            raise ConfigError(f"{table.where}.order: invalid prefix {prefix!r}")
+    export = table.table("export")
     config = TraceConfig(
         directory=root / table.string("dir", "docs/requirements"),
         matrix=table.string("matrix", "traceability.md"),
@@ -174,9 +328,20 @@ def _trace(table: _Table, root: Path) -> TraceConfig:
         note=table.optional_string("note"),
         stakeholder_prefix=stakeholder,
         documents=documents,
+        stakeholders=table.optional_string("stakeholders"),
+        order=order,
+        export=None if export is None else _export(export),
+        imports=tuple(_import(item) for item in table.tables("imports", required=False)),
     )
     if config.matrix in files:
         raise ConfigError(f"{table.where}.matrix must not be a requirement document")
+    if config.stakeholders in (*files, config.matrix):
+        raise ConfigError(f"{table.where}.stakeholders must be a separate document")
+    if config.export is not None and config.export.needs and config.stakeholders is None:
+        raise ConfigError(f"{table.where}.export.needs requires stakeholders")
+    packages = [imported.package for imported in config.imports]
+    if len(set(packages)) != len(packages):
+        raise ConfigError(f"{table.where}.imports: a package is imported twice")
     table.done()
     return config
 
@@ -192,15 +357,15 @@ def _source(table: _Table) -> VersionSource:
         if not _KEY_RE.match(source.key):
             raise ConfigError(f"{table.where}.key: invalid key {source.key!r}")
     elif kind == "regex":
-        source = VersionSource(kind, source.file, pattern=table.string("pattern"))
-        try:
-            groups = re.compile(source.pattern).groups
-        except re.error as err:
-            raise ConfigError(f"{table.where}.pattern: {err}") from err
-        if groups != 1:
-            raise ConfigError(f"{table.where}.pattern must have exactly one group")
+        source = VersionSource(kind, source.file, pattern=_one_group(table, "pattern"))
     table.done()
     return source
+
+
+def _pin(table: _Table) -> Pin:
+    pin = Pin(_package(table), table.string("file"), _one_group(table, "pattern"))
+    table.done()
+    return pin
 
 
 def _version(table: _Table, default_name: str) -> VersionConfig:
@@ -208,6 +373,7 @@ def _version(table: _Table, default_name: str) -> VersionConfig:
         name=table.string("name", default_name),
         changelog=table.string("changelog", "CHANGELOG.md"),
         sources=tuple(_source(item) for item in table.tables("sources")),
+        pins=tuple(_pin(item) for item in table.tables("pins", required=False)),
     )
     table.done()
     return config
