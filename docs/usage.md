@@ -130,10 +130,10 @@ owner = "Library"
 | Key | Default | Meaning |
 | --- | --- | --- |
 | `export.file` | required | Manifest path relative to the repository root; ship it in the package. |
-| `export.package` | required | Package name recorded in the manifest. |
+| `export.package` | required | Package or distribution name recorded in the manifest, for example `ha-widget`. |
 | `export.owner` | required | Owner recorded for every requirement. |
 | `export.needs` | `false` | Also export the stakeholder needs; requires `stakeholders`. |
-| `imports.package` | required | Import package name; must equal the manifest's `package`. |
+| `imports.package` | required | Must equal the manifest's `package`; a Python import name unless `snapshot` is set. |
 | `imports.title` | required | Title of the section and summary row, for example `Library`. |
 | `imports.prefixes` | none | ID prefixes of the imported requirements; without them only needs are imported. |
 | `imports.owner` | with `prefixes` | Owner every imported requirement must have. |

@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 | --- | --- |
 | Document | Requirements overview |
 | Product | `belaypin` package and CLI |
-| Version | 0.1.1 |
+| Version | 0.1.2 |
 | Author | Oleksiy Antonov |
 | Related | [Design](../design.md), [Traceability matrix](traceability.md) |
 

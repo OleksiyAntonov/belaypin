@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 | --- | --- |
 | Document | Functional requirements |
 | Product | `belaypin` package and CLI |
-| Version | 0.1.0 |
+| Version | 0.1.2 |
 | Author | Oleksiy Antonov |
 | ID prefixes | `FR-CFG`, `FR-TRC`, `FR-VER`, `FR-CLI` |
 | Related | [Requirements overview](index.md), [Design](../design.md) |
@@ -20,6 +20,7 @@ SPDX-License-Identifier: MIT
 | --- | --- | --- | --- | --- | --- | --- |
 | FR-CFG-001 | belaypin shall read its configuration from the `[tool.belaypin]` table of the nearest `pyproject.toml` at or above the working directory that contains this table, or of the directory given with `--root`. | One configuration file per repository; commands work from any subdirectory. | Must | T | Verified | STK-001 |
 | FR-CFG-002 | If the configuration is unreadable, has an unknown key, misses a required key or has an invalid value, belaypin shall fail with a message naming the offending key. | Typos must not silently change the process. | Must | T | Verified | STK-002 |
+| FR-CFG-003 | belaypin shall accept a distribution name (letters, digits, `.`, `_` and `-`, starting and ending with a letter or digit) as `export.package`, as the package of a snapshot import and as a pinned package, and shall require a Python import name for an import read from an installed package. | Repositories that are not Python packages export and import manifests under their repository name. | Should | T | Verified | STK-001, STK-004 |
 
 ## Requirements and traceability
 
@@ -62,7 +63,7 @@ SPDX-License-Identifier: MIT
 
 | Requirement | Design element | Verification |
 | --- | --- | --- |
-| FR-CFG-001..002 | `belaypin.config` | `tests/test_config.py`, `tests/test_cli.py` |
+| FR-CFG-001..003 | `belaypin.config` | `tests/test_config.py`, `tests/test_cli.py` |
 | FR-TRC-001 | `belaypin.markdown.parse_tables`, `Matrix.collect` | `tests/test_trace.py` |
 | FR-TRC-002..003 | `Matrix.expand_ids`, `Matrix.collect` | `tests/test_trace.py` |
 | FR-TRC-004 | `Matrix.render` | `tests/test_trace.py` (golden matrix) |

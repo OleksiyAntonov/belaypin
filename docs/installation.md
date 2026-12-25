@@ -14,7 +14,7 @@ Add belaypin to the development tools of the repository that uses it, pinned
 to an exact release:
 
 ```bash
-uv add --dev "belaypin==0.1.1"
+uv add --dev "belaypin==0.1.2"
 uv run belaypin --version
 ```
 
@@ -26,7 +26,7 @@ Non-Python repositories still need a `pyproject.toml` for the configuration
 `[project]` table is enough when belaypin runs as a tool:
 
 ```bash
-uvx belaypin@0.1.1 version check
+uvx belaypin@0.1.2 version check
 ```
 
 ## From a release tag

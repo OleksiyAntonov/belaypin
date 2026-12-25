@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 | --- | --- |
 | Document | Constraints |
 | Product | `belaypin` package and CLI |
-| Version | 0.1.1 |
+| Version | 0.1.2 |
 | Author | Oleksiy Antonov |
 | ID prefixes | `CON` |
 | Related | [Requirements overview](index.md), [Design](../design.md) |
