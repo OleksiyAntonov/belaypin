@@ -11,6 +11,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
 ### Changed
 
 - Requirement priorities use Critical, High, Medium and Low instead of Must,
