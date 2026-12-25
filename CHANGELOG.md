@@ -11,6 +11,8 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Added
 
 - `belaypin audit` checks the GitHub repository settings, rulesets, release
