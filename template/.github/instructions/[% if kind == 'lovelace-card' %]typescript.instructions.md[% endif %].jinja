@@ -1,0 +1,18 @@
+---
+applyTo: "src/**,tests/**,*.ts,*.js"
+---
+<!--
+SPDX-FileCopyrightText: [[ year ]] [[ author ]]
+SPDX-License-Identifier: [[ license ]]
+-->
+
+# TypeScript rules
+
+- Start every file with the SPDX comment lines.
+- Keep `tsc` strict and ESLint `strictTypeChecked` clean; do not disable
+  rules inline without a recorded reason.
+- Narrow DOM values with `instanceof` or type guards, not `as` casts.
+- Render entity data with `textContent`; never use `innerHTML` for dynamic
+  values.
+- Register custom elements idempotently; never redefine an existing name.
+- Bundle `dist/[[ bundle ]].js` with `make build` and commit it.

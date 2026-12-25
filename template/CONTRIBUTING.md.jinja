@@ -1,0 +1,47 @@
+<!--
+SPDX-FileCopyrightText: [[ year ]] [[ author ]]
+SPDX-License-Identifier: [[ license ]]
+-->
+
+# Contributing
+
+Participation in this project is governed by the
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Setup
+
+Requires [uv](https://docs.astral.sh/uv/), Python 3.14 or newer and
+[Node.js](https://nodejs.org/) 24 or newer with npm.
+
+```bash
+make setup       # install the locked development dependencies
+make check       # every local quality gate
+make docs-serve  # documentation preview at http://127.0.0.1:8000
+```
+
+Run `make help` for all targets.
+
+## Rules
+
+- **License:** contributions are accepted under [[ license ]] (inbound =
+  outbound). Every new file needs the SPDX header (see existing files);
+  JSON files are covered by `REUSE.toml`. `make reuse` must pass.
+- **Clean room:** never copy code from projects without a license or with an
+  incompatible license.
+- **Traceability:** reference requirement IDs from
+  [docs/requirements/](docs/requirements/index.md) in code comments and
+  tests. Run `make traceability` after changing a requirement; never edit
+  the generated traceability matrix.
+- **Changelog:** keep *Unreleased* in `CHANGELOG.md` empty until the first
+  release is published; afterwards add an entry there for each change.
+- **Versions:** bump only with the `make version-*` targets.
+
+## Branches and releases
+
+Work happens on feature branches merged into `dev`; `dev` is merged into
+`main` for a release. A release is the `v<version>` tag on `main`; the
+Release workflow publishes it after maintainer approval.
+
+## Commit messages
+
+Use short imperative subjects, for example `Add status sensor`.

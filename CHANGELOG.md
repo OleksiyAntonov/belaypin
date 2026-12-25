@@ -11,6 +11,25 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
+### Added
+
+- Reusable GitHub workflows for CI, release build, publishing, CodeQL and the
+  optional Home Assistant validation, driven by a Makefile contract.
+- A Copier template for Python libraries, Home Assistant integrations and
+  Lovelace cards with the shared process files and workflow callers.
+
+### Changed
+
+- belaypin runs its own CI, CodeQL and release through the reusable
+  workflows; the documentation build is part of CI.
+
+### Fixed
+
+- `make spell` no longer checks files inside `.git`, such as the last commit
+  message.
+
 ## [0.1.2] - 2026-12-25
 
 ### Changed

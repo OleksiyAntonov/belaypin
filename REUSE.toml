@@ -11,3 +11,11 @@ path = [
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Oleksiy Antonov"
 SPDX-License-Identifier = "MIT"
+
+# Template sources carry SPDX headers with placeholders; rendered files get
+# the project's own license.
+[[annotations]]
+path = "template/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Oleksiy Antonov"
+SPDX-License-Identifier = "MIT"

@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: [[ year ]] [[ author ]]
+# SPDX-License-Identifier: [[ license ]]
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs the Makefile contract: lint, test, build and documentation.
+  ci:
+    uses: [[ github_owner ]]/belaypin/.github/workflows/reusable-ci.yml@v[[ belaypin_version ]]
+    with:
+[% if kind == 'lovelace-card' %]
+      tracked: dist/[[ bundle ]].js
+[% else %]
+      coverage: coverage.xml
+[% endif %]

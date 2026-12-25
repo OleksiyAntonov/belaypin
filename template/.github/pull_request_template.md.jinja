@@ -1,0 +1,26 @@
+<!--
+SPDX-FileCopyrightText: [[ year ]] [[ author ]]
+SPDX-License-Identifier: [[ license ]]
+-->
+
+# Pull request
+
+## Summary
+
+## Requirements
+
+<!-- Requirement IDs implemented or verified -->
+
+## Checklist
+
+- [ ] `make check` passes
+- [ ] Requirements (incl. traceability) and design updated
+- [ ] Traceability matrix regenerated (`make traceability`)
+- [ ] CHANGELOG entry added (`CHANGELOG.md`, Unreleased; after the first release)
+[% if kind == 'ha-integration' %]
+- [ ] `quality_scale.yaml` and translations updated
+[% endif %]
+[% if kind == 'lovelace-card' %]
+- [ ] Screenshots attached for visible UI changes (no personal data)
+[% endif %]
+- [ ] No personal data, network addresses or credentials included

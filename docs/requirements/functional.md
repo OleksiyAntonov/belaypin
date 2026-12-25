@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 | Product | `belaypin` package and CLI |
 | Version | 0.1.2 |
 | Author | Oleksiy Antonov |
-| ID prefixes | `FR-CFG`, `FR-TRC`, `FR-VER`, `FR-CLI` |
+| ID prefixes | `FR-CFG`, `FR-TRC`, `FR-VER`, `FR-CLI`, `FR-WFL`, `FR-TPL` |
 | Related | [Requirements overview](index.md), [Design](../design.md) |
 
 ## Configuration
@@ -59,6 +59,24 @@ SPDX-License-Identifier: MIT
 | FR-CLI-001 | belaypin shall provide the `belaypin` console script and `python -m belaypin` with the subcommands `trace`, `pull` and `version`, and the `--version` option. | Same interface locally, in Make and in CI. | Must | T | Verified | STK-001 |
 | FR-CLI-002 | belaypin shall exit with 0 on success and 1 on any reported problem, writing each problem as one `belaypin <command>: <problem>` line to standard error. | Gates and humans read the same output. | Must | T | Verified | STK-002 |
 
+## Reusable workflows
+
+| ID | Requirement | Rationale | Prio | Verif. | Status | Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| FR-WFL-001 | belaypin shall provide a reusable CI workflow that runs the Makefile contract targets `ci-deps`, `lint`, `markdownlint`, `spell`, `typecheck`, `reuse`, `traceability-check`, `version-check`, `test` (on a configurable list of runners), `build` and `docs`, and can fail when listed build outputs are not committed or not up to date. | Every repository runs the same gates; each repository's Makefile decides what a gate checks. | Must | T, I | Verified | STK-001, STK-002 |
+| FR-WFL-002 | belaypin shall provide a reusable release-build workflow that fails unless it runs for the latest release tag of the project version on `main` and every requirement is verified, then runs `make check` and hands the `dist` and documentation artifacts to the publishing jobs. | One release gate for every repository. | Must | T, I | Verified | STK-003 |
+| FR-WFL-003 | belaypin shall provide a reusable publish workflow that, after approval in a configurable GitHub environment or after the caller's own approved publishing job, creates the GitHub release with the built files and deploys the documentation site. | Every publishing step waits for maintainer approval; PyPI Trusted Publishing must stay in the caller. | Must | T, I | Verified | STK-003, STK-005 |
+| FR-WFL-004 | belaypin shall provide a reusable CodeQL workflow for a configurable list of languages that need no build. | Same code scanning everywhere. | Should | T, I | Verified | STK-001 |
+| FR-WFL-005 | belaypin shall provide an optional Home Assistant profile workflow that runs the HACS validation for a given category and, on request, hassfest. | Domain checks stay out of the core (CON-003). | Could | T, I | Verified | STK-001 |
+
+## Project template
+
+| ID | Requirement | Rationale | Prio | Verif. | Status | Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| FR-TPL-001 | belaypin shall provide a Copier template that renders, for the kinds Python library, Home Assistant integration and Lovelace card and the licenses MIT and Apache-2.0, the agent instructions, contribution and security policies, code of conduct, pull request template, Dependabot configuration, spelling and REUSE configuration, a Makefile implementing the contract and the callers of the reusable workflows, each file with SPDX headers of the chosen license. | New and existing repositories start from the same process files. | Must | T | Verified | STK-001 |
+| FR-TPL-002 | The template shall create the starter files (contribution and security policies, Copilot and path-specific instructions, spelling and REUSE configuration, Makefile) only when they are missing, and shall keep all other files updatable with `copier update`. | Projects own their specific rules; shared files keep following the template. | Must | T | Verified | STK-001, STK-004 |
+| FR-TPL-003 | The workflow callers rendered by the template shall pin the reusable workflows of the belaypin release that contains the template, and `belaypin version bump` shall keep that pin equal to the package version. | Updates arrive as reviewed releases, never from a moving branch. | Must | T | Verified | STK-005 |
+
 ## Traceability
 
 | Requirement | Design element | Verification |
@@ -79,3 +97,6 @@ SPDX-License-Identifier: MIT
 | FR-VER-005 | `belaypin.cli`, `Project.show` | `tests/test_cli.py`, `tests/test_imports.py` |
 | FR-VER-006 | `Project.pin` | `tests/test_imports.py` |
 | FR-CLI-001..002 | `belaypin.cli`, `belaypin.__main__` | `tests/test_cli.py`, `tests/test_snapshots.py` |
+| FR-WFL-001..005 | `.github/workflows/reusable-*.yml`, `Makefile` | `tests/test_workflows.py`, `tests/test_template.py`; CI and release runs |
+| FR-TPL-001..002 | `copier.yml`, `template/` | `tests/test_template.py` |
+| FR-TPL-003 | `copier.yml` (`belaypin_version`), `[tool.belaypin.version]` regex source | `tests/test_template.py`, `make version-check` |

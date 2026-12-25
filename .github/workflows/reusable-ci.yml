@@ -1,0 +1,131 @@
+# SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+# SPDX-License-Identifier: MIT
+#
+# Reusable CI for repositories that follow the belaypin Makefile contract.
+# The caller's Makefile defines what each target checks; see docs/workflows.md.
+name: belaypin CI
+
+on:
+  workflow_call:
+    inputs:
+      python-version:
+        description: Python version for uv.
+        type: string
+        default: "3.14"
+      node-version:
+        description: Node.js version (markdownlint, cspell and npm projects).
+        type: string
+        default: "24"
+      test-os:
+        description: JSON list of runners for the test job.
+        type: string
+        default: '["ubuntu-latest"]'
+      coverage:
+        description: Coverage report uploaded from the ubuntu-latest test run; empty for none.
+        type: string
+        default: ""
+      dist:
+        description: Path uploaded as the dist artifact after make build.
+        type: string
+        default: dist/
+      tracked:
+        description: Space-separated build outputs that must be committed and up to date.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+# Keep uv run from changing the dependencies installed by make ci-deps.
+env:
+  UV_NO_SYNC: "1"
+  RUFF_OUTPUT_FORMAT: github
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ inputs.python-version }}
+      - run: make ci-deps
+      - run: make lint
+      - run: make markdownlint
+      - run: make spell
+      - run: make typecheck
+      - run: make reuse
+      - run: make traceability-check
+      - run: make version-check
+
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.test-os) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ inputs.python-version }}
+      - run: make ci-deps
+      - run: make test
+      - if: inputs.coverage != '' && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage
+          path: ${{ inputs.coverage }}
+
+  docs:
+    name: Build documentation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ inputs.python-version }}
+      - run: make ci-deps
+      - run: make docs
+
+  build:
+    name: build
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: ${{ inputs.python-version }}
+      - run: make ci-deps
+      - run: make build
+      - name: Check that the tracked build outputs are up to date
+        if: inputs.tracked != ''
+        env:
+          TRACKED: ${{ inputs.tracked }}
+        run: |
+          read -ra files <<< "$TRACKED"
+          git ls-files --error-unmatch -- "${files[@]}"
+          git diff --exit-code HEAD -- "${files[@]}"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: dist
+          path: ${{ inputs.dist }}

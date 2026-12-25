@@ -40,7 +40,7 @@ reuse: ## Check SPDX license headers (REUSE)
 	$(UV) run reuse lint
 
 test: ## Run the tests with coverage
-	$(UV) run pytest --cov --cov-report=term
+	$(UV) run pytest --cov --cov-report=term --cov-report=xml
 
 build: ## Build the sdist and wheel into dist/ and run the wheel in an isolated environment
 	rm -rf dist

@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: [[ year ]] [[ author ]]
+# SPDX-License-Identifier: [[ license ]]
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    uses: [[ github_owner ]]/belaypin/.github/workflows/reusable-ha-validate.yml@v[[ belaypin_version ]]
+    with:
+[% if kind == 'ha-integration' %]
+      category: integration
+      hassfest: true
+[% else %]
+      category: plugin
+[% endif %]

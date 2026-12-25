@@ -19,7 +19,8 @@ managed by its own process.
 | `docs/requirements/` | Stakeholder needs and requirements, one document per type (overview in `index.md`). |
 | `docs/design.md` | Architecture and detailed design. |
 | `docs/conf.py`, `docs/index.md` | Sphinx documentation site (MyST Markdown). |
-| `.github/workflows/` | CI, CodeQL, docs and release. |
+| `.github/workflows/` | Reusable workflows (`reusable-*.yml`) and their own callers: CI, CodeQL and release. |
+| `copier.yml`, `template/` | Copier project template. |
 
 ## Commands
 

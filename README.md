@@ -10,7 +10,8 @@ SPDX-License-Identifier: MIT
 Development-process toolkit for any repository: requirement documents, a
 generated traceability matrix, version and changelog checks and release
 gates, configured in one `[tool.belaypin]` table and run the same way
-locally, in Make and in CI. Pure Python 3.14+, no runtime dependencies.
+locally, in Make and in CI, plus reusable GitHub workflows and a Copier
+project template. Pure Python 3.14+, no runtime dependencies.
 belaypin is managed by its own process.
 
 ```bash
@@ -22,6 +23,8 @@ uv run belaypin version check      # version, lock file and changelog consistent
 
 - [Installation](https://oleksiyantonov.github.io/belaypin/installation.html)
 - [Usage and configuration](https://oleksiyantonov.github.io/belaypin/usage.html)
+- [Reusable workflows](https://oleksiyantonov.github.io/belaypin/workflows.html)
+  and [project template](https://oleksiyantonov.github.io/belaypin/template.html)
 - [Documentation home](https://oleksiyantonov.github.io/belaypin/)
 - [Release procedure](https://oleksiyantonov.github.io/belaypin/versioning.html)
   and [changelog](https://github.com/OleksiyAntonov/belaypin/blob/main/CHANGELOG.md)

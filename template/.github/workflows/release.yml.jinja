@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: [[ year ]] [[ author ]]
+# SPDX-License-Identifier: [[ license ]]
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
+jobs:
+  # Checks the release tag and every requirement, then runs make check.
+  build:
+    uses: [[ github_owner ]]/belaypin/.github/workflows/reusable-release-build.yml@v[[ belaypin_version ]]
+[% if kind == 'python-library' %]
+
+  # PyPI Trusted Publishing does not accept reusable workflows, so this job
+  # stays here. Maintainer approval of its environment gates every
+  # publishing step; the PyPI trusted publisher names this workflow and
+  # environment.
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: [[ release_environment ]]
+      url: https://pypi.org/project/[[ distribution ]]/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@v1.14.3
+
+  publish:
+    needs: pypi
+    uses: [[ github_owner ]]/belaypin/.github/workflows/reusable-publish.yml@v[[ belaypin_version ]]
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    with:
+      approval-environment: ""
+[% else %]
+
+  # Maintainer approval of the environment gates every publishing step.
+  publish:
+    needs: build
+    uses: [[ github_owner ]]/belaypin/.github/workflows/reusable-publish.yml@v[[ belaypin_version ]]
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    with:
+      approval-environment: [[ release_environment ]]
+[% if kind == 'ha-integration' %]
+      files: dist/[[ package ]].zip
+[% else %]
+      files: dist/[[ bundle ]].js
+[% endif %]
+[% endif %]

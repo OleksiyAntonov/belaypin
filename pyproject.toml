@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 [project]
 name = "belaypin"
-version = "0.1.2"
+version = "0.2.0"
 description = "Requirements traceability, release versioning and a unified development process for repositories"
 readme = "README.md"
 license = "MIT"
@@ -37,6 +37,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 test = [
+  "copier==9.19.2",
   "pytest==9.2.0",
   "pytest-cov==7.1.0",
 ]
@@ -44,6 +45,7 @@ lint = [
   "mypy==2.5.0",
   "reuse==6.3.0",
   "ruff==0.17.8",
+  "types-pyyaml==6.0.12.20261223",
 ]
 docs = [
   "furo==2025.12.19",
@@ -71,7 +73,7 @@ stakeholders = "index.md"
 [[tool.belaypin.trace.documents]]
 file = "functional.md"
 title = "Functional"
-prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI"]
+prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI", "FR-WFL", "FR-TPL"]
 
 [[tool.belaypin.trace.documents]]
 file = "non-functional.md"
@@ -88,6 +90,12 @@ changelog = "CHANGELOG.md"
 
 [[tool.belaypin.version.sources]]
 type = "pyproject"
+
+# The template's callers pin the reusable workflows of this release.
+[[tool.belaypin.version.sources]]
+type = "regex"
+file = "copier.yml"
+pattern = 'belaypin_version:\s+type: str\s+default: "([^"]+)"'
 
 [tool.ruff]
 target-version = "py314"
