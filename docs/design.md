@@ -35,9 +35,11 @@ flowchart LR
     cli[belaypin.cli] --> config[belaypin.config]
     cli --> trace[belaypin.trace]
     cli --> version[belaypin.version]
+    cli --> audit[belaypin.audit]
     trace --> markdown[belaypin.markdown]
     trace --> config
     version --> config
+    audit --> config
 ```
 
 | Module | Responsibility |
@@ -46,6 +48,7 @@ flowchart LR
 | `belaypin.config` | Strict loading of `[tool.belaypin]` into frozen dataclasses. |
 | `belaypin.markdown` | Splitting Markdown table rows and collecting tables. |
 | `belaypin.trace` | `Matrix`: collecting requirements and traces, rendering and checking the matrix. |
+| `belaypin.audit` | Read-only GitHub settings checks through `gh api` GET requests. |
 | `belaypin.version` | Version parsing, changelog release, sources, lock-file mirrors, bump and release-tag check. |
 
 ## Traceability

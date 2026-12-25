@@ -7,7 +7,7 @@ PY ?= 3.14
 MARKDOWNLINT ?= npx --yes markdownlint-cli2@0.24.2
 CSPELL ?= npx --yes cspell@10.7.0
 
-.PHONY: help setup ci-deps lint markdownlint spell format typecheck reuse test build traceability traceability-check docs docs-serve check clean \
+.PHONY: help setup ci-deps lint markdownlint spell format typecheck reuse test build traceability traceability-check audit docs docs-serve check clean \
 	version-show version-check version-bump version-major version-minor version-patch
 
 help: ## Show available targets
@@ -52,6 +52,9 @@ traceability: ## Regenerate docs/requirements/traceability.md with belaypin itse
 
 traceability-check: ## Fail if the traceability matrix is stale or inconsistent
 	$(UV) run belaypin trace --check
+
+audit: ## Check the GitHub repository settings (read-only, needs gh)
+	$(UV) run belaypin audit
 
 version-show: ## Show the package version
 	$(UV) run belaypin version show

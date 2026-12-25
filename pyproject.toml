@@ -73,7 +73,7 @@ stakeholders = "index.md"
 [[tool.belaypin.trace.documents]]
 file = "functional.md"
 title = "Functional"
-prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI", "FR-WFL", "FR-TPL"]
+prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI", "FR-AUD", "FR-WFL", "FR-TPL"]
 
 [[tool.belaypin.trace.documents]]
 file = "non-functional.md"
@@ -84,6 +84,10 @@ prefixes = ["NFR-*"]
 file = "constraints.md"
 title = "Constraints"
 prefixes = ["CON"]
+
+[tool.belaypin.audit]
+repository = "OleksiyAntonov/belaypin"
+reviewer = "OleksiyAntonov"
 
 [tool.belaypin.version]
 changelog = "CHANGELOG.md"

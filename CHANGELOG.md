@@ -11,6 +11,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `belaypin audit` checks the GitHub repository settings, rulesets, release
+  environment and Dependabot target branch against the conventions with
+  read-only `gh api` requests; the template's Makefile gets an `audit` target.
+
 ## [0.2.1] - 2026-12-25
 
 ### Changed

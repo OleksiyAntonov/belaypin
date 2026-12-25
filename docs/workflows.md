@@ -104,3 +104,30 @@ Callers grant the permissions the called jobs need: `contents: write`,
 `reusable-ha-validate.yml` is an optional profile: it runs the HACS validation
 for `category` (`integration` or `plugin`) and, with `hassfest: true`,
 hassfest. The core workflows contain no domain-specific steps.
+
+The template renders the caller `validate.yml` for the kinds
+`ha-integration` (`category: integration`, `hassfest: true`) and
+`lovelace-card` (`category: plugin`). It runs on pushes to `main`, pull
+requests, weekly and on demand.
+
+The rest of the profile is configuration of the core commands:
+
+| Need | Configuration |
+| --- | --- |
+| Integration version in `manifest.json` | A `json` version source; `version bump` updates it with the package version. |
+| Card version in `package.json` | A `package-json` version source, also checking `package-lock.json`. |
+| Library requirement in `manifest.json` | A version pin, checked by `version check` and set by `version pin`. |
+| Library requirements in the matrix | A `trace` import of the installed library or of a pulled snapshot. |
+
+```toml
+[[tool.belaypin.version.sources]]
+type = "json"
+file = "custom_components/DOMAIN/manifest.json"
+
+[[tool.belaypin.version.pins]]
+package = "widgetlib"
+file = "custom_components/DOMAIN/manifest.json"
+pattern = '"widgetlib==([^"]*)"'
+```
+
+See [Usage](usage.md) for the keys.
