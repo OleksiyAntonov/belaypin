@@ -17,6 +17,12 @@ All notable changes are documented here. The format follows
   environment and Dependabot target branch against the conventions with
   read-only `gh api` requests; the template's Makefile gets an `audit` target.
 
+### Fixed
+
+- The source distribution is built with hatchling in the pax tar format that
+  PyPI requires; the former uv_build pin (before 0.13) wrote GNU tar headers.
+  `make build` rejects any other tar format.
+
 ## [0.2.1] - 2026-12-25
 
 ### Changed

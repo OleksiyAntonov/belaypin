@@ -45,6 +45,7 @@ test: ## Run the tests with coverage
 build: ## Build the sdist and wheel into dist/ and run the wheel in an isolated environment
 	rm -rf dist
 	$(UV) build
+	$(UV) run --no-project python scripts/check_sdist.py dist/belaypin-*.tar.gz
 	$(UV) run --isolated --no-project --with dist/belaypin-*.whl belaypin --version
 
 traceability: ## Regenerate docs/requirements/traceability.md with belaypin itself
