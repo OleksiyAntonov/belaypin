@@ -42,8 +42,10 @@ reuse: ## Check SPDX license headers (REUSE)
 test: ## Run the tests with coverage
 	$(UV) run pytest --cov --cov-report=term
 
-build: ## Build the sdist and wheel into dist/
+build: ## Build the sdist and wheel into dist/ and run the wheel in an isolated environment
+	rm -rf dist
 	$(UV) build
+	$(UV) run --isolated --no-project --with dist/belaypin-*.whl belaypin --version
 
 traceability: ## Regenerate docs/requirements/traceability.md with belaypin itself
 	$(UV) run belaypin trace

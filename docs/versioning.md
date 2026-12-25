@@ -98,22 +98,30 @@ Start *Actions → Release → Run workflow* with **Use workflow from** set to
 It then refuses stale traceability output or any requirement not marked
 `Verified` and runs `make check`. Publishing waits for maintainer approval
 in the `release` environment (*Review deployments → Approve and deploy*).
-After approval it attaches the sdist and wheel to a GitHub release and
-deploys the documentation (title `vX.Y.Z`) to
-[GitHub Pages](https://oleksiyantonov.github.io/belaypin/). Repositories
-that use belaypin update their pinned tag (see [Installation](installation.md)).
+After approval it publishes the checked sdist and wheel to
+[PyPI](https://pypi.org/project/belaypin/) through Trusted Publishing,
+attaches the same files to a GitHub release and deploys the documentation
+(title `vX.Y.Z`) to [GitHub Pages](https://oleksiyantonov.github.io/belaypin/).
+Repositories that use belaypin update their pinned version (see
+[Installation](installation.md)); Dependabot proposes it.
 
-If the GitHub release succeeded but Pages failed, fix the configuration and
-**re-run failed jobs** on the same Actions run.
+A PyPI version can never be uploaded again, even after deletion. If PyPI
+rejects the upload, nothing is published; fix the cause and re-run the failed
+jobs. If PyPI succeeded but the GitHub release or Pages failed, fix the
+configuration and **re-run failed jobs** on the same Actions run; never
+release the same version again.
 
 ### Repository settings
 
 1. **Tag protection.** An active tag ruleset for `v*` restricts updates and
    deletions and blocks force-pushes; creations stay allowed.
-2. **GitHub Pages.** *Settings → Pages → Source* is **GitHub Actions**. In
+2. **PyPI Trusted Publishing.** On PyPI, a publisher for project
+   `belaypin` names owner `OleksiyAntonov`, repository `belaypin`, workflow
+   `release.yml` and environment `release` (item 4). No API token is stored.
+3. **GitHub Pages.** *Settings → Pages → Source* is **GitHub Actions**. In
    *Settings → Environments → github-pages*, allow only the **Tag** rule
    `v*`.
-3. **Release approval.** *Settings → Environments → release* has the
+4. **Release approval.** *Settings → Environments → release* has the
    maintainer as **Required reviewer**, allows only the **Tag** rule `v*` and
    has **Allow administrators to bypass configured protection rules** off.
 

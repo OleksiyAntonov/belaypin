@@ -11,6 +11,18 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-25
+
+### Added
+
+- Releases are published to PyPI through Trusted Publishing after maintainer
+  approval; install with `uv add --dev "belaypin==0.1.1"`.
+
+### Changed
+
+- `make build` runs the built wheel in an isolated environment before any
+  release is published.
+
 ## [0.1.0] - 2026-12-25
 
 ### Added

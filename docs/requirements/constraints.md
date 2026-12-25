@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 | --- | --- |
 | Document | Constraints |
 | Product | `belaypin` package and CLI |
-| Version | 0.1.0 |
+| Version | 0.1.1 |
 | Author | Oleksiy Antonov |
 | ID prefixes | `CON` |
 | Related | [Requirements overview](index.md), [Design](../design.md) |
@@ -20,6 +20,7 @@ SPDX-License-Identifier: MIT
 | CON-002 | The configuration shall live in `pyproject.toml` under `[tool.belaypin]`, also in repositories that are not Python projects. | One well-known place, read with `tomllib`. | Must | T | Verified | STK-001 |
 | CON-003 | The core shall contain no logic specific to a domain or ecosystem other than reading version files; domain checks (for example Home Assistant) shall be optional profiles. | belaypin serves any repository. | Must | I | Verified | STK-001 |
 | CON-004 | Releases shall be published only from a `vMAJOR.MINOR.PATCH` tag on `main` by the manually dispatched release workflow, after maintainer approval in the `release` environment. | Every release is reviewed. | Must | I | Verified | STK-003 |
+| CON-005 | After that approval, the release workflow shall publish the sdist and wheel it built and checked to PyPI through Trusted Publishing, without a stored token, and only then attach the same files to the GitHub release. Before publishing, the built wheel shall be installed into an isolated environment and run. | Repositories install a release with standard tools and get updates as dependency pull requests; PyPI files are immutable. | Must | T, I | Verified | STK-003, STK-005 |
 
 ## Traceability
 
@@ -29,3 +30,4 @@ SPDX-License-Identifier: MIT
 | CON-002 | `belaypin.config` | `tests/test_config.py` |
 | CON-003 | Module layout in [Design](../design.md) | Inspection |
 | CON-004 | `.github/workflows/release.yml` | Inspection |
+| CON-005 | `.github/workflows/release.yml` (`pypi` job), `make build` | `make build` wheel run in CI and the release workflow, inspection |
