@@ -11,6 +11,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-25
+
+### Changed
+
+- `export.package`, snapshot imports and version pins accept distribution
+  names with `-` and `.`, for example `ha-widget`; an import read from an
+  installed package still requires its Python import name.
+
 ## [0.1.1] - 2026-12-25
 
 ### Added

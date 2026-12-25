@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
-"""Tests of the ``[tool.belaypin]`` configuration (FR-CFG-001..002)."""
+"""Tests of the ``[tool.belaypin]`` configuration (FR-CFG-001..003)."""
 
 from __future__ import annotations
 
@@ -138,7 +138,19 @@ def test_find_root_fails_without_config(tmp_path: Path) -> None:
             'owner = "Library"\nneeds = true\n',
             "export.needs requires stakeholders",
         ),
-        (BASE + TRACE + IMPORT.replace('"widgetlib"', '"widget-lib"'), "invalid package name"),
+        (
+            BASE + TRACE + IMPORT.replace('"widgetlib"', '"widget-lib"'),
+            "invalid import package name 'widget-lib'",
+        ),
+        (
+            BASE + TRACE + IMPORT.replace('"widgetlib"', '"widget-"') + SNAPSHOT,
+            "invalid package name 'widget-'",
+        ),
+        (
+            BASE + TRACE + '[tool.belaypin.trace.export]\nfile = "e.json"\npackage = ".demo"\n'
+            'owner = "Library"\n',
+            "invalid package name '.demo'",
+        ),
         (
             BASE + VERSION + '[[tool.belaypin.version.pins]]\npackage = "w"\nfile = "f"\n'
             'pattern = "w"\n',
@@ -155,3 +167,22 @@ def test_version_name_falls_back_to_product(project: Writer) -> None:
     config = load(project(BASE.replace('name = "demo"\n', "") + VERSION))
     assert config.version is not None
     assert config.version.name == "`demo` tool"
+
+
+def test_distribution_names(project: Writer) -> None:
+    pyproject = (
+        BASE + TRACE + '[tool.belaypin.trace.export]\nfile = "e.json"\npackage = "ha-demo.app"\n'
+        'owner = "System"\n'
+        + IMPORT.replace('"widgetlib"', '"widget-lib"')
+        + SNAPSHOT
+        + VERSION
+        + '[[tool.belaypin.version.pins]]\npackage = "widget-lib"\nfile = "f"\n'
+        'pattern = "widget-lib==(.*)"\n'
+    )
+    config = load(project(pyproject))
+    assert config.trace is not None
+    assert config.trace.export is not None
+    assert config.trace.export.package == "ha-demo.app"
+    assert config.trace.imports[0].package == "widget-lib"
+    assert config.version is not None
+    assert config.version.pins[0].package == "widget-lib"

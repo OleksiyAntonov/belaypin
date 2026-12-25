@@ -23,19 +23,19 @@ and run `belaypin trace`. Stakeholder needs (`STK`) are defined in the
 
 | Document | Requirements | Verified | Implemented | Open | Other |
 | --- | --- | --- | --- | --- | --- |
-| [Functional](functional.md) | 24 | 24 | 0 | 0 | 0 |
+| [Functional](functional.md) | 25 | 25 | 0 | 0 | 0 |
 | [Non-functional](non-functional.md) | 6 | 6 | 0 | 0 | 0 |
 | [Constraints](constraints.md) | 5 | 5 | 0 | 0 | 0 |
-| **Total** | **35** | **35** | **0** | **0** | **0** |
+| **Total** | **36** | **36** | **0** | **0** | **0** |
 
 ## Stakeholder needs coverage
 
 | Need | Statement | Refined by |
 | --- | --- | --- |
-| STK-001 | Use one consistent development process (requirements, traceability, versioning, releases) in every repository, independent of its language or domain. | FR-CFG-001, FR-TRC-001, FR-TRC-003, FR-TRC-004, FR-TRC-010, FR-TRC-011, FR-TRC-012, FR-TRC-013, FR-TRC-014, FR-VER-001, FR-VER-005, FR-CLI-001, NFR-PORT-001, NFR-SELF-001, CON-001, CON-002, CON-003 |
+| STK-001 | Use one consistent development process (requirements, traceability, versioning, releases) in every repository, independent of its language or domain. | FR-CFG-001, FR-CFG-003, FR-TRC-001, FR-TRC-003, FR-TRC-004, FR-TRC-010, FR-TRC-011, FR-TRC-012, FR-TRC-013, FR-TRC-014, FR-VER-001, FR-VER-005, FR-CLI-001, NFR-PORT-001, NFR-SELF-001, CON-001, CON-002, CON-003 |
 | STK-002 | Detect inconsistent process data, such as a stale matrix, an untraced requirement or version drift, in CI before anything is released. | FR-CFG-002, FR-TRC-002, FR-TRC-005, FR-TRC-007, FR-TRC-008, FR-TRC-013, FR-TRC-014, FR-VER-002, FR-VER-006, FR-CLI-002, NFR-DET-001, NFR-QUAL-001, NFR-SAFE-001 |
 | STK-003 | Publish a release only after maintainer approval and with every requirement verified. | FR-TRC-006, FR-VER-003, FR-VER-004, CON-004, CON-005 |
-| STK-004 | Migrate existing repositories without rewriting their requirement documents or changing their generated output. | FR-TRC-001, FR-TRC-007, FR-TRC-009, FR-TRC-010, FR-TRC-011, FR-TRC-012, FR-TRC-013, FR-VER-001, FR-VER-006, NFR-COMP-001 |
+| STK-004 | Migrate existing repositories without rewriting their requirement documents or changing their generated output. | FR-CFG-003, FR-TRC-001, FR-TRC-007, FR-TRC-009, FR-TRC-010, FR-TRC-011, FR-TRC-012, FR-TRC-013, FR-VER-001, FR-VER-006, NFR-COMP-001 |
 | STK-005 | Install and update belaypin in every repository like any other development dependency, pinned to a reviewed release whose files cannot change after publication. | CON-005 |
 
 ## Requirements to design and verification
@@ -44,6 +44,7 @@ and run `belaypin trace`. Stakeholder needs (`STK`) are defined in the
 | --- | --- | --- | --- | --- | --- |
 | FR-CFG-001 | [Functional](functional.md) | STK-001 | Verified | `belaypin.config` | `tests/test_config.py`, `tests/test_cli.py` |
 | FR-CFG-002 | [Functional](functional.md) | STK-002 | Verified | `belaypin.config` | `tests/test_config.py`, `tests/test_cli.py` |
+| FR-CFG-003 | [Functional](functional.md) | STK-001, STK-004 | Verified | `belaypin.config` | `tests/test_config.py`, `tests/test_cli.py` |
 | FR-TRC-001 | [Functional](functional.md) | STK-001, STK-004 | Verified | `belaypin.markdown.parse_tables`, `Matrix.collect` | `tests/test_trace.py` |
 | FR-TRC-002 | [Functional](functional.md) | STK-002 | Verified | `Matrix.expand_ids`, `Matrix.collect` | `tests/test_trace.py` |
 | FR-TRC-003 | [Functional](functional.md) | STK-001 | Verified | `Matrix.expand_ids`, `Matrix.collect` | `tests/test_trace.py` |

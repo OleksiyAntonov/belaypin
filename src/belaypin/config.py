@@ -16,6 +16,7 @@ VERSION_KINDS = ("pyproject", "package-json", "json", "regex")
 _PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9]*(?:-(?:[A-Z][A-Z0-9]*|\*))*$")
 _KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 _PACKAGE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_DISTRIBUTION_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$")
 _REPOSITORY_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
 _REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 
@@ -230,10 +231,12 @@ def _document(table: _Table) -> Document:
     return document
 
 
-def _package(table: _Table) -> str:
+def _package(table: _Table, *, importable: bool = False) -> str:
+    """Return the package: a distribution name, or a Python import name when ``importable``."""
     package = table.string("package")
-    if not _PACKAGE_RE.match(package):
-        raise ConfigError(f"{table.where}.package: invalid package name {package!r}")
+    if not (_PACKAGE_RE if importable else _DISTRIBUTION_RE).match(package):
+        kind = "import package" if importable else "package"
+        raise ConfigError(f"{table.where}.package: invalid {kind} name {package!r}")
     return package
 
 
@@ -269,10 +272,12 @@ def _snapshot(table: _Table) -> Snapshot:
 
 
 def _import(table: _Table) -> Import:
-    package, title = _package(table), table.string("title")
+    snapshot = table.table("snapshot")
+    # The manifest of an installed package is read as a resource of its import package.
+    package = _package(table, importable=snapshot is None)
+    title = table.string("title")
     has_prefixes = table.data.get("prefixes") is not None
     table.used.update(("prefixes", "owner"))
-    snapshot = table.table("snapshot")
     if snapshot is not None and table.data.get("manifest") is not None:
         raise ConfigError(f"{table.where}: manifest and snapshot are mutually exclusive")
     imported = Import(
