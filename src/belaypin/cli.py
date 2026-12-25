@@ -1,15 +1,16 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
-"""Command-line interface of belaypin (FR-CLI-001..002)."""
+"""Command-line interface of belaypin (FR-CLI-001..002, FR-AUD-001)."""
 
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 import sys
 
-from belaypin import __version__, trace, version
-from belaypin.config import ConfigError, find_root, load
+from belaypin import __version__, audit, trace, version
+from belaypin.config import Config, ConfigError, find_root, load
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -47,6 +48,8 @@ def _parser() -> argparse.ArgumentParser:
     pull_parser.add_argument(
         "packages", nargs="*", metavar="PACKAGE", help="imported packages (default: all)"
     )
+
+    sub.add_parser("audit", help="check the GitHub repository settings (read-only, needs gh)")
 
     version_parser = sub.add_parser("version", help="show, check or bump the project version")
     actions = version_parser.add_subparsers(dest="action", required=True)
@@ -91,6 +94,33 @@ def _version(args: argparse.Namespace, project: version.Project) -> int:
     return 0
 
 
+def _trace(args: argparse.Namespace, config: Config) -> int:
+    problems = trace.run(
+        config,
+        check=args.check,
+        require_verified=args.require_verified,
+        manifests=_manifests(args.manifest),
+    )
+    return _fail("trace", problems) if problems else 0
+
+
+def _pull(config: Config, packages: list[str]) -> int:
+    for line in trace.pull(config, packages):
+        sys.stdout.write(f"{line}\n")
+    sys.stdout.write("Nothing committed.\n")
+    return 0
+
+
+def _audit(config: Config) -> int:
+    if config.audit is None:
+        raise ConfigError("tool.belaypin.audit is required for audit")
+    sys.stdout.write(f"manual: {audit.MANUAL}\n")
+    if problems := audit.run(config.audit):
+        return _fail("audit", problems)
+    sys.stdout.write(f"{config.audit.repository} follows the repository conventions.\n")
+    return 0
+
+
 def _manifests(values: list[str]) -> dict[str, Path]:
     manifests: dict[str, Path] = {}
     for value in values:
@@ -107,21 +137,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         root = args.root.resolve() if args.root else find_root(Path.cwd())
         config = load(root)
-        if args.command == "trace":
-            manifests = _manifests(args.manifest)
-            problems = trace.run(
-                config,
-                check=args.check,
-                require_verified=args.require_verified,
-                manifests=manifests,
-            )
-            return _fail("trace", problems) if problems else 0
-        if args.command == "pull":
-            for line in trace.pull(config, args.packages):
-                sys.stdout.write(f"{line}\n")
-            sys.stdout.write("Nothing committed.\n")
-            return 0
-        return _version(args, version.Project(config))
+        commands: dict[str, Callable[[], int]] = {
+            "trace": lambda: _trace(args, config),
+            "pull": lambda: _pull(config, args.packages),
+            "audit": lambda: _audit(config),
+            "version": lambda: _version(args, version.Project(config)),
+        }
+        return commands[args.command]()
     except ConfigError as err:
         return _fail("config", [str(err)])
     except version.VersionError as err:

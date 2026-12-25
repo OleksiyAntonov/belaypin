@@ -40,6 +40,15 @@ Starter files are created only when missing; afterwards the project owns them:
 The template adds no license text; run `uv run reuse download --all` after
 the first copy. Requirement documents, `pyproject.toml` and the
 `[tool.belaypin]` table are written per project, see [Usage](usage.md).
+For `make audit`, add the audit table with the answers `github_owner` and
+`release_environment`:
+
+```toml
+[tool.belaypin.audit]
+repository = "OWNER/NAME"
+reviewer = "OWNER"
+release-environment = "release"
+```
 
 ## Existing repositories
 

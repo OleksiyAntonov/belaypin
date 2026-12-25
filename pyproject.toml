@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 [project]
 name = "belaypin"
-version = "0.2.1"
+version = "0.3.0"
 description = "Requirements traceability, release versioning and a unified development process for repositories"
 readme = "README.md"
 license = "MIT"
@@ -32,8 +32,14 @@ Changelog = "https://github.com/OleksiyAntonov/belaypin/blob/main/CHANGELOG.md"
 belaypin = "belaypin.cli:main"
 
 [build-system]
-requires = ["uv_build>=0.11.30,<0.12"]
-build-backend = "uv_build"
+requires = ["hatchling>=1.33,<2"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/belaypin"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/belaypin", "LICENSE", "README.md"]
 
 [dependency-groups]
 test = [
@@ -73,7 +79,7 @@ stakeholders = "index.md"
 [[tool.belaypin.trace.documents]]
 file = "functional.md"
 title = "Functional"
-prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI", "FR-WFL", "FR-TPL"]
+prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI", "FR-AUD", "FR-WFL", "FR-TPL"]
 
 [[tool.belaypin.trace.documents]]
 file = "non-functional.md"
@@ -84,6 +90,10 @@ prefixes = ["NFR-*"]
 file = "constraints.md"
 title = "Constraints"
 prefixes = ["CON"]
+
+[tool.belaypin.audit]
+repository = "OleksiyAntonov/belaypin"
+reviewer = "OleksiyAntonov"
 
 [tool.belaypin.version]
 changelog = "CHANGELOG.md"

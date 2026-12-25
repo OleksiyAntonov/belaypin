@@ -19,6 +19,7 @@ SPDX-License-Identifier: MIT
 | `belaypin version pin` | Set every dependency pin to the installed package version. |
 | `belaypin version bump major\|minor\|patch` | Move *Unreleased* into a dated section and update every version source. |
 | `git tag --list \| belaypin version release-tag vX.Y.Z` | Fail unless the tag matches the version and is the latest release tag. |
+| `belaypin audit` | Check the GitHub repository settings against the conventions (read-only, needs `gh`). |
 | `belaypin --version` | Print the belaypin version. |
 
 `--root DIR` (before the command) selects the project directory; otherwise
@@ -27,7 +28,8 @@ belaypin uses the nearest directory at or above the working directory whose
 same way. Every command exits with 0 on success and 1 on a problem, printing
 one `belaypin <command>: <problem>` line per problem to standard error.
 
-belaypin never commits, tags or pushes; only `pull` accesses the network.
+belaypin never commits, tags or pushes. Only `pull` (HTTPS downloads) and
+`audit` (read-only `gh api` GET requests) access the network.
 
 ## Configuration
 
@@ -73,6 +75,7 @@ Unknown keys are errors.
 | `license` | yes | `SPDX-License-Identifier` of generated files. |
 | `trace` | no | Enables `belaypin trace`. |
 | `version` | no | Enables `belaypin version`. |
+| `audit` | no | Enables `belaypin audit`. |
 
 ### `[tool.belaypin.trace]`
 
@@ -203,6 +206,39 @@ file = "manifest.json"
 pattern = '"widgetlib==([^"]*)"'
 ```
 
+### `[tool.belaypin.audit]`
+
+```toml
+[tool.belaypin.audit]
+repository = "OWNER/NAME"
+reviewer = "OWNER"
+release-environment = "release"
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `repository` | required | GitHub repository `OWNER/NAME`; belaypin does not read it from git. |
+| `reviewer` | required | GitHub login that must approve releases. |
+| `release-environment` | `release` | Environment that gates publishing. |
+
+`belaypin audit` reads the settings through the authenticated GitHub CLI
+(`gh auth login`) and reports each deviation:
+
+| Area | Expected |
+| --- | --- |
+| Repository | Wiki disabled; merged head branches deleted automatically (readable with admin access). |
+| `protect_main` | Active on the default branch; deletion, non-fast-forward, pull request and required status checks (at least one) rules. |
+| `protect_dev` | Active on `refs/heads/dev`; deletion rule. |
+| Tag ruleset | Active on `refs/tags/v*`; deletion, non-fast-forward and update rules. |
+| All rulesets | No bypass actors in the three rulesets above; no automatic Copilot code review rule. |
+| Release environment | Requires review by `reviewer`; no administrator bypass; deploys only from the tag rule `v*`. |
+| Dependabot | Every update in `.github/dependabot.yml` targets `dev`. |
+
+Automatic Copilot code review in the account settings is not readable through
+the API; `audit` prints it as a manual check. The audit is local only and not
+part of `make check` or CI, because the default CI token cannot read rulesets
+and environments.
+
 ## Make integration
 
 Make recipes need tab indentation:
@@ -216,6 +252,8 @@ traceability-check:
 	uv run belaypin trace --check
 version-check:
 	uv run belaypin version check
+audit:
+	uv run belaypin audit
 ```
 
 <!-- markdownlint-enable MD010 -->

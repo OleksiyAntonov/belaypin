@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 | Product | `belaypin` package and CLI |
 | Version | 0.1.2 |
 | Author | Oleksiy Antonov |
-| ID prefixes | `FR-CFG`, `FR-TRC`, `FR-VER`, `FR-CLI`, `FR-WFL`, `FR-TPL` |
+| ID prefixes | `FR-CFG`, `FR-TRC`, `FR-VER`, `FR-CLI`, `FR-AUD`, `FR-WFL`, `FR-TPL` |
 | Related | [Requirements overview](index.md), [Design](../design.md) |
 
 ## Configuration
@@ -56,8 +56,16 @@ SPDX-License-Identifier: MIT
 
 | ID | Requirement | Rationale | Prio | Verif. | Status | Source |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-CLI-001 | belaypin shall provide the `belaypin` console script and `python -m belaypin` with the subcommands `trace`, `pull` and `version`, and the `--version` option. | Same interface locally, in Make and in CI. | High | T | Verified | STK-001 |
+| FR-CLI-001 | belaypin shall provide the `belaypin` console script and `python -m belaypin` with the subcommands `trace`, `pull`, `version` and `audit`, and the `--version` option. | Same interface locally, in Make and in CI. | High | T | Verified | STK-001 |
 | FR-CLI-002 | belaypin shall exit with 0 on success and 1 on any reported problem, writing each problem as one `belaypin <command>: <problem>` line to standard error. | Gates and humans read the same output. | High | T | Verified | STK-002 |
+
+## Repository audit
+
+| ID | Requirement | Rationale | Prio | Verif. | Status | Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| FR-AUD-001 | `belaypin audit` shall read the settings of the repository, maintainer and release environment configured in `[tool.belaypin.audit]` only through read-only GitHub CLI GET requests, report every deviation from FR-AUD-002..003, including failed requests, and name the settings that must be checked by hand. | Repository settings drift silently and are not part of the files. | Medium | T | Verified | STK-001 |
+| FR-AUD-002 | The audit shall require a disabled wiki, automatic deletion of merged head branches, an active `protect_main` ruleset on the default branch with the deletion, non-fast-forward, pull request and non-empty required status checks rules, an active `protect_dev` ruleset on `dev` with the deletion rule, an active tag ruleset on `v*` with the deletion, non-fast-forward and update rules, no bypass actors in these rulesets and no automatic Copilot code review rule. | Protected branches and tags keep history and releases reviewable. | Medium | T | Verified | STK-001, STK-003 |
+| FR-AUD-003 | The audit shall require that the release environment requires review by the configured maintainer, does not let administrators bypass it and deploys only from tags matching `v*`, and that every Dependabot update targets `dev`. | Releases need maintainer approval; updates enter through `dev`. | Medium | T | Verified | STK-001, STK-003 |
 
 ## Reusable workflows
 
@@ -97,6 +105,8 @@ SPDX-License-Identifier: MIT
 | FR-VER-005 | `belaypin.cli`, `Project.show` | `tests/test_cli.py`, `tests/test_imports.py` |
 | FR-VER-006 | `Project.pin` | `tests/test_imports.py` |
 | FR-CLI-001..002 | `belaypin.cli`, `belaypin.__main__` | `tests/test_cli.py`, `tests/test_snapshots.py` |
+| FR-AUD-001 | `belaypin.audit.run`, `belaypin.audit.gh_api`, `AuditConfig`, `belaypin.cli` | `tests/test_audit.py` |
+| FR-AUD-002..003 | `belaypin.audit` | `tests/test_audit.py` |
 | FR-WFL-001..005 | `.github/workflows/reusable-*.yml`, `Makefile` | `tests/test_workflows.py`, `tests/test_template.py`; CI and release runs |
 | FR-TPL-001..002 | `copier.yml`, `template/` | `tests/test_template.py` |
 | FR-TPL-003 | `copier.yml` (`belaypin_version`), `[tool.belaypin.version]` regex source | `tests/test_template.py`, `make version-check` |

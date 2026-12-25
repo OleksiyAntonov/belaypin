@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
-"""Load and validate the ``[tool.belaypin]`` table of ``pyproject.toml`` (FR-CFG-001..002)."""
+"""Load and validate ``[tool.belaypin]`` of ``pyproject.toml`` (FR-CFG-001..002, FR-AUD-001)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ _PACKAGE_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _DISTRIBUTION_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?$")
 _REPOSITORY_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
 _REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
+_LOGIN_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$")
+_ENVIRONMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 
 class ConfigError(Exception):
@@ -122,6 +124,15 @@ class VersionConfig:
 
 
 @dataclass(frozen=True)
+class AuditConfig:
+    """Settings of ``belaypin audit``."""
+
+    repository: str
+    reviewer: str
+    release_environment: str = "release"
+
+
+@dataclass(frozen=True)
 class Config:
     """The complete project configuration."""
 
@@ -132,6 +143,7 @@ class Config:
     license: str
     trace: TraceConfig | None
     version: VersionConfig | None
+    audit: AuditConfig | None = None
 
 
 class _Table:
@@ -384,6 +396,24 @@ def _version(table: _Table, default_name: str) -> VersionConfig:
     return config
 
 
+def _audit(table: _Table) -> AuditConfig:
+    config = AuditConfig(
+        repository=table.string("repository"),
+        reviewer=table.string("reviewer"),
+        release_environment=table.string("release-environment", "release"),
+    )
+    if not _REPOSITORY_RE.match(config.repository):
+        raise ConfigError(f"{table.where}.repository must be OWNER/NAME")
+    if not _LOGIN_RE.match(config.reviewer):
+        raise ConfigError(f"{table.where}.reviewer: invalid GitHub login {config.reviewer!r}")
+    if not _ENVIRONMENT_RE.match(config.release_environment):
+        raise ConfigError(
+            f"{table.where}.release-environment: invalid name {config.release_environment!r}"
+        )
+    table.done()
+    return config
+
+
 def load(root: Path) -> Config:
     """Read the configuration of the project in ``root``."""
     data = _read_toml(root / PYPROJECT)
@@ -392,6 +422,7 @@ def load(root: Path) -> Config:
     product = tool.string("product")
     trace = tool.table("trace")
     version = tool.table("version")
+    audit = tool.table("audit")
     config = Config(
         root=root,
         product=product,
@@ -402,6 +433,7 @@ def load(root: Path) -> Config:
         version=None
         if version is None
         else _version(version, project_name if isinstance(project_name, str) else product),
+        audit=None if audit is None else _audit(audit),
     )
     tool.done()
     return config
