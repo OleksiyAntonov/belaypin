@@ -1,0 +1,117 @@
+# SPDX-FileCopyrightText: [[ year ]] [[ author ]]
+# SPDX-License-Identifier: [[ license ]]
+#
+# belaypin Makefile contract: the reusable workflows run ci-deps, lint,
+# markdownlint, spell, typecheck, reuse, test, build, traceability-check,
+# version-check, docs and check. Adapt the recipes, keep the target names.
+.DEFAULT_GOAL := help
+UV ?= uv
+PY ?= 3.14
+[% if kind == 'lovelace-card' %]
+NPM ?= npm
+[% endif %]
+MARKDOWNLINT ?= npx --yes markdownlint-cli2@0.24.2
+CSPELL ?= npx --yes cspell@10.7.0
+
+.PHONY: help setup ci-deps lint markdownlint spell format typecheck reuse test build traceability traceability-check docs docs-serve check clean \
+	version-show version-check version-bump version-major version-minor version-patch
+
+help: ## Show available targets
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "%-20s %s\n", $$1, $$2}'
+
+setup: ## Install the locked development dependencies
+[% if kind == 'lovelace-card' %]
+	$(NPM) ci
+[% endif %]
+	$(UV) sync --python $(PY)
+
+ci-deps: ## CI: install the locked dependencies without changing lock files
+[% if kind == 'lovelace-card' %]
+	$(NPM) ci
+[% endif %]
+	$(UV) sync --locked --python $(PY)
+
+lint: ## Run the linters and format checks
+[% if kind == 'lovelace-card' %]
+	$(NPM) run lint
+[% endif %]
+	$(UV) run ruff check .
+	$(UV) run ruff format --check .
+
+markdownlint: ## Lint all Markdown files (needs Node.js)
+	$(MARKDOWNLINT)
+
+spell: ## Check spelling in every tracked text file (needs Node.js)
+	$(CSPELL) --no-progress --dot --gitignore "**"
+
+format: ## Apply lint fixes and formatting
+	$(UV) run ruff check --fix .
+	$(UV) run ruff format .
+
+typecheck: ## Run the strict type checkers
+[% if kind == 'lovelace-card' %]
+	$(NPM) exec -- tsc --noEmit
+[% endif %]
+	$(UV) run mypy
+
+reuse: ## Check SPDX license headers (REUSE)
+	$(UV) run reuse lint
+
+[% if kind == 'lovelace-card' %]
+test: ## Run the card tests with coverage
+	$(NPM) test
+
+build: ## Bundle the card into dist/[[ bundle ]].js
+	$(NPM) run build
+[% elif kind == 'ha-integration' %]
+test: ## Run the tests with coverage
+	$(UV) run pytest --cov --cov-report=term --cov-report=xml
+
+build: ## Package the integration as dist/[[ package ]].zip for HACS releases
+	rm -rf dist
+	mkdir -p dist
+	cd custom_components/[[ package ]] && zip -qr ../../dist/[[ package ]].zip . -x '__pycache__/*'
+[% else %]
+test: ## Run the tests with coverage
+	$(UV) run pytest --cov --cov-report=term --cov-report=xml
+
+build: ## Build the sdist and wheel into dist/
+	rm -rf dist
+	$(UV) build
+[% endif %]
+
+traceability: ## Regenerate the traceability matrix
+	$(UV) run belaypin trace
+
+traceability-check: ## Fail if the traceability matrix is stale or inconsistent
+	$(UV) run belaypin trace --check
+
+version-show: ## Show the project version
+	$(UV) run belaypin version show
+
+version-check: ## Fail on an invalid version, stale lock files or a stale changelog
+	$(UV) run belaypin version check
+
+version-bump: ## Bump the version: PART=major|minor|patch
+	@test -n "$(PART)" || { echo "usage: make version-bump PART=major|minor|patch"; exit 2; }
+	$(UV) run belaypin version bump $(PART)
+
+version-major: ## Bump the MAJOR version (breaking change)
+	@$(MAKE) --no-print-directory version-bump PART=major
+
+version-minor: ## Bump the MINOR version (new feature)
+	@$(MAKE) --no-print-directory version-bump PART=minor
+
+version-patch: ## Bump the PATCH version (bug fix)
+	@$(MAKE) --no-print-directory version-bump PART=patch
+
+docs: ## Build the documentation site (warnings are errors)
+	$(UV) run sphinx-build -W --keep-going -b html docs docs/_build/html
+
+docs-serve: ## Serve the documentation with live reload on http://127.0.0.1:8000
+	$(UV) run sphinx-autobuild docs docs/_build/html
+
+check: lint markdownlint spell typecheck reuse test traceability-check version-check build docs ## Run every local quality gate
+
+clean: ## Remove build and cache artifacts
+	rm -rf build .mypy_cache .ruff_cache .pytest_cache .coverage coverage.xml htmlcov docs/_build

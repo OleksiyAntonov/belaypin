@@ -1,0 +1,109 @@
+# SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+# SPDX-License-Identifier: MIT
+#
+# Copier template for repositories managed by belaypin; see docs/template.md.
+# Square-bracket delimiters keep GitHub Actions ${{ }} expressions literal.
+_min_copier_version: "9.4.0"
+_subdirectory: template
+_templates_suffix: .jinja
+_answers_file: .copier-answers.yml
+_envops:
+  block_start_string: "[%"
+  block_end_string: "%]"
+  variable_start_string: "[["
+  variable_end_string: "]]"
+  comment_start_string: "[#"
+  comment_end_string: "#]"
+  keep_trailing_newline: true
+  trim_blocks: true
+  lstrip_blocks: true
+# Starter files: created once, then owned by the project.
+_skip_if_exists:
+  - CONTRIBUTING.md
+  - SECURITY.md
+  - Makefile
+  - cspell.json
+  - REUSE.toml
+  - .github/copilot-instructions.md
+  - .github/instructions/docs.instructions.md
+  - .github/instructions/python.instructions.md
+  - .github/instructions/typescript.instructions.md
+
+project_name:
+  type: str
+  help: Human-readable project name
+  validator: "[% if not project_name.strip() %]Required[% endif %]"
+
+repository:
+  type: str
+  help: GitHub repository name
+  default: "[[ project_name | lower | replace(' ', '-') ]]"
+  validator: >-
+    [% if not (repository | regex_search('^[A-Za-z0-9._-]+$')) %]Use letters, digits, '.', '_' or '-'[% endif %]
+
+description:
+  type: str
+  help: One-line project description
+  validator: "[% if not description.strip() %]Required[% endif %]"
+
+kind:
+  type: str
+  help: Project kind
+  choices:
+    Python library on PyPI: python-library
+    Home Assistant integration: ha-integration
+    Lovelace card: lovelace-card
+
+distribution:
+  type: str
+  help: PyPI distribution name
+  default: "[[ repository ]]"
+  when: "[[ kind == 'python-library' ]]"
+
+package:
+  type: str
+  help: Python import package or Home Assistant integration domain
+  default: "[[ (distribution if kind == 'python-library' else repository) | lower | replace('-', '_') ]]"
+  when: "[[ kind != 'lovelace-card' ]]"
+  validator: >-
+    [% if not (package | regex_search('^[a-z][a-z0-9_]*$')) %]Use a lowercase Python identifier[% endif %]
+
+bundle:
+  type: str
+  help: Card bundle name, published as dist/<bundle>.js
+  default: "[[ repository | regex_replace('^ha-', '') ]]"
+  when: "[[ kind == 'lovelace-card' ]]"
+
+release_environment:
+  type: str
+  help: GitHub environment with the required maintainer review that gates publishing
+  default: release
+
+license:
+  type: str
+  help: Project license (SPDX identifier)
+  choices:
+    - MIT
+    - Apache-2.0
+
+author:
+  type: str
+  help: Copyright holder
+  default: Oleksiy Antonov
+
+github_owner:
+  type: str
+  help: GitHub account that owns the repository and reviews releases
+  default: OleksiyAntonov
+
+year:
+  type: str
+  help: First copyright year
+  default: "2026"
+
+# belaypin release whose reusable workflows the callers pin. belaypin's
+# version bump keeps it equal to the package version.
+belaypin_version:
+  type: str
+  default: "0.1.2"
+  when: false

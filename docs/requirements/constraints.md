@@ -28,6 +28,6 @@ SPDX-License-Identifier: MIT
 | --- | --- | --- |
 | CON-001 | `LICENSE`, SPDX headers, `REUSE.toml` | `make reuse` |
 | CON-002 | `belaypin.config` | `tests/test_config.py` |
-| CON-003 | Module layout in [Design](../design.md) | Inspection |
-| CON-004 | `.github/workflows/release.yml` | Inspection |
-| CON-005 | `.github/workflows/release.yml` (`pypi` job), `make build` | `make build` wheel run in CI and the release workflow, inspection |
+| CON-003 | Module layout in [Design](../design.md), `.github/workflows/reusable-ha-validate.yml` | Inspection |
+| CON-004 | `.github/workflows/release.yml`, `reusable-release-build.yml` | Inspection |
+| CON-005 | `.github/workflows/release.yml` (`pypi` job), `reusable-publish.yml`, `make build` | `make build` wheel run in CI and the release workflow, inspection |

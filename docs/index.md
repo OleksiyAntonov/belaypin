@@ -22,6 +22,8 @@ belaypin follows its own process: its
 
 installation
 usage
+workflows
+template
 ```
 
 ```{toctree}

@@ -1,0 +1,41 @@
+<!--
+SPDX-FileCopyrightText: [[ year ]] [[ author ]]
+SPDX-License-Identifier: [[ license ]]
+-->
+
+# Copilot instructions for [[ project_name ]]
+
+[[ description ]]
+
+## Repository layout
+
+| Path | Content |
+| --- | --- |
+[% if kind == 'python-library' %]
+| `src/[[ package ]]/` | Package. |
+| `tests/` | pytest tests. |
+[% elif kind == 'ha-integration' %]
+| `custom_components/[[ package ]]/` | Home Assistant integration. |
+| `tests/` | pytest tests. |
+[% else %]
+| `src/` | Card source (TypeScript). |
+| `dist/[[ bundle ]].js` | Committed bundle published by releases. |
+| `tests/` | Card tests. |
+[% endif %]
+| `docs/requirements/` | Stakeholder needs and requirements. |
+| `docs/design.md` | Architecture and detailed design. |
+| `.github/workflows/` | Callers of the belaypin reusable workflows. |
+
+## Commands
+
+`make check` must pass before you finish. Run `make help` for all targets;
+the belaypin reusable workflows run the same targets in CI.
+
+## Mandatory rules
+
+1. **Process.** belaypin manages requirements, traceability, versions and
+   releases. Bump versions only with `make version-*`; never edit the
+   generated traceability matrix.
+2. **Template.** Files listed in `.copier-answers.yml` come from the belaypin
+   template; update them with `copier update`, not by hand.
+3. **Privacy.** Never commit personal data, network addresses or credentials.

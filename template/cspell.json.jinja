@@ -1,0 +1,32 @@
+{
+  "version": "0.2",
+  "language": "en-GB,en",
+  "ignorePaths": [
+    ".venv/**",
+[% if kind == 'lovelace-card' %]
+    "node_modules/**",
+    "coverage/**",
+    "package-lock.json",
+[% endif %]
+    "dist/**",
+    "docs/_build/**",
+    "**/__pycache__/**",
+    ".mypy_cache/**",
+    ".ruff_cache/**",
+    ".pytest_cache/**",
+    "htmlcov/**",
+    "uv.lock",
+    "LICENSE",
+    "LICENSES/**"
+  ],
+  "words": [
+    "belaypin",
+[% if kind != 'python-library' %]
+    "hacs",
+    "hassfest",
+[% endif %]
+    "pyproject",
+    "pytest",
+    "toctree"
+  ]
+}

@@ -17,7 +17,8 @@ SPDX-License-Identifier: MIT
 
 - **Domain-neutral core** ([CON-003](requirements/constraints.md)). The core
   knows requirement tables, traceability and version files only. Domain
-  checks, for example for Home Assistant, will be optional profiles.
+  checks, for example for Home Assistant, are optional profiles such as
+  `reusable-ha-validate.yml`.
 - **Standard library only** ([NFR-PORT-001](requirements/non-functional.md)).
   Configuration is read with `tomllib`; Markdown tables are parsed by a small
   dedicated parser.
@@ -88,3 +89,22 @@ each source with a targeted replacement that preserves the file format.
 Dependency pins tie a system to the library version it was verified with:
 `Project.check` compares each pin with the installed distribution, and
 `Project.pin` rewrites the pin's single pattern group with that version.
+
+## Workflows and template
+
+The reusable workflows in `.github/workflows/reusable-*.yml`
+([FR-WFL-001](requirements/functional.md)) run only Makefile contract
+targets, so one workflow serves Python packages, integrations and cards; each
+Makefile adapts the targets. The release build checks the tag with
+`belaypin version release-tag` and `belaypin trace --require-verified`.
+Publishing waits for an approval environment, or for the caller's PyPI job,
+because PyPI Trusted Publishing does not accept reusable workflows. Skipped
+upstream jobs would skip the publishing jobs, so these run on
+`!failure() && !cancelled()`.
+
+The Copier template ([FR-TPL-001](requirements/functional.md)) in
+`copier.yml` and `template/` uses `[[ ]]` and `[% %]` delimiters, so GitHub
+Actions expressions stay literal. A regex version source keeps
+`belaypin_version` equal to the package version, so a release always pins
+the workflows it ships. belaypin applies its own workflows through local
+`./.github/workflows/` references (NFR-SELF-001).

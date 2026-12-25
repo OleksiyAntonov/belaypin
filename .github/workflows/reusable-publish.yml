@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Oleksiy Antonov
+# SPDX-License-Identifier: MIT
+#
+# Reusable publishing after belaypin release build: an optional maintainer
+# approval, the GitHub release and the GitHub Pages deployment. A PyPI job
+# stays in the calling workflow, because PyPI Trusted Publishing does not
+# accept reusable workflows; it then holds the approval and calls this with
+# approval-environment: "". See docs/workflows.md.
+name: belaypin publish
+
+on:
+  workflow_call:
+    inputs:
+      approval-environment:
+        description: Environment with the required reviewer; empty when an earlier job was approved.
+        type: string
+        default: release
+      files:
+        description: Release assets (glob) from the dist artifact.
+        type: string
+        default: dist/*
+
+permissions:
+  contents: read
+
+jobs:
+  approve:
+    name: approve
+    if: inputs.approval-environment != ''
+    runs-on: ubuntu-latest
+    # Maintainer approval gates every publishing step.
+    environment: ${{ inputs.approval-environment }}
+    steps:
+      - run: echo "Release approved"
+
+  github-release:
+    name: github-release
+    needs: approve
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: softprops/action-gh-release@v3.1.0
+        with:
+          files: ${{ inputs.files }}
+          generate_release_notes: true
+
+  docs:
+    name: docs
+    needs: github-release
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5.0.1
