@@ -3,6 +3,7 @@
   "version": "0.2",
   "language": "en-GB,en",
   "ignorePaths": [
+    ".git/**",
     ".venv/**",
     "dist/**",
     "docs/_build/**",
