@@ -34,9 +34,13 @@ itself.
 
 | Attribute | Values |
 | --- | --- |
-| Prio | Must, Should, Could |
+| Prio | Critical, High, Medium, Low |
 | Verif. | T (test), I (inspection), A (analysis), D (demonstration) |
 | Status | Draft, Implemented (missing checks in brackets), Verified, Open, Rejected, Obsolete |
+
+Priorities express importance, independently of the normative **shall**
+wording: Critical is reserved for safety prohibitions (NFR-SAFE-001), High
+replaces Must, Medium replaces Should and Low replaces Could.
 
 Every requirement must be **Verified** before a public release
 (`belaypin trace --require-verified`). Requirement IDs are stable; follow

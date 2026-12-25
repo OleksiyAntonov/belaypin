@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 [project]
 name = "belaypin"
-version = "0.2.0"
+version = "0.2.1"
 description = "Requirements traceability, release versioning and a unified development process for repositories"
 readme = "README.md"
 license = "MIT"

@@ -18,14 +18,14 @@ SPDX-License-Identifier: MIT
 
 | ID | Requirement | Rationale | Prio | Verif. | Status | Source |
 | --- | --- | --- | --- | --- | --- | --- |
-| NFR-PERF-001 | The `/latest` endpoint shall answer within 200 ms on the target board. | Dashboards refresh frequently. | Should | T | Verified | STK-002 |
+| NFR-PERF-001 | The `/latest` endpoint shall answer within 200 ms on the target board. | Dashboards refresh frequently. | Medium | T | Verified | STK-002 |
 
 ## Security
 
 | ID | Requirement | Rationale | Prio | Verif. | Status | Source |
 | --- | --- | --- | --- | --- | --- | --- |
-| NFR-SEC-001 | The HTTP interface shall be read-only. | Nothing outside the station may change its data. | Must | T, I | Verified | STK-003 |
-| NFR-SEC-002 | The service shall run as an unprivileged user. | Limits the impact of a compromise. | Must | I | Implemented | STK-003 |
+| NFR-SEC-001 | The HTTP interface shall be read-only. | Nothing outside the station may change its data. | High | T, I | Verified | STK-003 |
+| NFR-SEC-002 | The service shall run as an unprivileged user. | Limits the impact of a compromise. | High | I | Implemented | STK-003 |
 
 ## Traceability
 

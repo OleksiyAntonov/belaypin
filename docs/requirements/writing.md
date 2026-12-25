@@ -39,7 +39,7 @@ Check each requirement row before committing it:
 
 Use **shall** for a mandatory requirement, **should** only for a
 recommendation, and plain present tense for facts and constraints. Priority
-(Must, Should, Could) is recorded in its own column, not in the wording.
+(Critical, High, Medium, Low) is recorded in its own column, not in the wording.
 
 ## Sentence templates (EARS)
 

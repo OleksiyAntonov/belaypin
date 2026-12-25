@@ -18,8 +18,8 @@ SPDX-License-Identifier: MIT
 
 | ID | Requirement | Rationale | Prio | Verif. | Status | Source |
 | --- | --- | --- | --- | --- | --- | --- |
-| CON-STN-001 | The service shall run on a single-board computer without internet access. | The station is installed off-grid. | Must | I | Verified | STK-001, STK-003 |
-| CON-STN-002 | The service shall be distributed under the MIT license. | Matches the other projects. | Must | I | Verified | |
+| CON-STN-001 | The service shall run on a single-board computer without internet access. | The station is installed off-grid. | High | I | Verified | STK-001, STK-003 |
+| CON-STN-002 | The service shall be distributed under the MIT license. | Matches the other projects. | High | I | Verified | |
 
 ## Traceability
 
