@@ -19,7 +19,7 @@ from docutils import nodes
 from sphinx.application import Sphinx
 from sphinx.environment import BuildEnvironment
 
-ID_PATTERN = re.compile(r"\b(?:FR-(?:CFG|TRC|VER|CLI)|NFR-[A-Z0-9]+|CON|STK)-\d{3}\b")
+ID_PATTERN = re.compile(r"\b(?:FR-[A-Z]+|NFR-[A-Z0-9]+|CON|STK)-\d{3}\b")
 _ENV_KEY = "reqlinks_definitions"
 
 

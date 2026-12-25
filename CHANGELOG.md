@@ -11,6 +11,16 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Requirement priorities use Critical, High, Medium and Low instead of Must,
+  Should and Could, also in the template instructions.
+
+### Fixed
+
+- Every functional requirement ID prefix, such as `FR-WFL`, gets the
+  non-wrapping ID style in the documentation.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added
