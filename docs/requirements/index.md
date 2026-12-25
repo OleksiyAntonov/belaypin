@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 | --- | --- |
 | Document | Requirements overview |
 | Product | `belaypin` package and CLI |
-| Version | 0.1.0 |
+| Version | 0.1.1 |
 | Author | Oleksiy Antonov |
 | Related | [Design](../design.md), [Traceability matrix](traceability.md) |
 
@@ -28,6 +28,7 @@ itself.
 | STK-002 | Detect inconsistent process data, such as a stale matrix, an untraced requirement or version drift, in CI before anything is released. |
 | STK-003 | Publish a release only after maintainer approval and with every requirement verified. |
 | STK-004 | Migrate existing repositories without rewriting their requirement documents or changing their generated output. |
+| STK-005 | Install and update belaypin in every repository like any other development dependency, pinned to a reviewed release whose files cannot change after publication. |
 
 ## Attributes
 

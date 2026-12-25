@@ -94,5 +94,6 @@ must pass before you finish:
     (mirrored in `uv.lock`), `MAJOR.MINOR.PATCH` without suffixes. Never
     edit versions or release sections by hand: use `make version-*`.
     Dispatch `release.yml` manually from the latest `v<version>` tag on
-    `main`; it publishes the sdist and wheel to a GitHub release after
-    maintainer approval in the `release` environment, then deploys Pages.
+    `main`; after maintainer approval in the `release` environment it
+    publishes the sdist and wheel to PyPI (Trusted Publishing, no token),
+    attaches them to a GitHub release, then deploys Pages.

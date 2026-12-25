@@ -71,8 +71,8 @@ process. The Docs workflow builds the documentation but does not deploy it.
 
 Only the manually started **Release** workflow from a valid `vX.Y.Z` tag on
 `main` publishes. It builds the sdist, wheel and documentation from the tagged
-commit, attaches the packages to a GitHub release, then deploys that build of
-the documentation to GitHub Pages. Follow the
+commit, publishes the packages to PyPI, attaches the same files to a GitHub
+release, then deploys that build of the documentation to GitHub Pages. Follow the
 [release procedure](versioning.md).
 
 ## Local checks

@@ -68,7 +68,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.14"
-      - run: uv build
+      - run: make build
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: dist

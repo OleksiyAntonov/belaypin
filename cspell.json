@@ -40,6 +40,8 @@
     "prio",
     "pycache",
     "pydocstyle",
+    "pypa",
+    "pypi",
     "pyproject",
     "pyright",
     "pytest",
