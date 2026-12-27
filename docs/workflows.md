@@ -36,6 +36,12 @@ repository's Makefile decides what each target checks:
 | `docs` | Documentation site in `docs/_build/html`. |
 | `check` | Every local gate, including `build` and `docs`. |
 
+The template Makefile defines the complete target set and order, including the
+local `setup`, `format`, `traceability`, `audit`, `version-*`, `docs-serve`
+and `clean` targets. `belaypin audit` checks that every repository keeps these
+names and this order; repository-specific targets are listed in
+`extra-make-targets` ([usage](usage.md)).
+
 Node.js is installed on every job (markdownlint and cspell run with `npx`);
 when `package-lock.json` exists, its npm cache is used.
 

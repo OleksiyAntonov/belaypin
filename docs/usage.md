@@ -213,6 +213,7 @@ pattern = '"widgetlib==([^"]*)"'
 repository = "OWNER/NAME"
 reviewer = "OWNER"
 release-environment = "release"
+extra-make-targets = ["dev-bundle"]
 ```
 
 | Key | Default | Meaning |
@@ -220,12 +221,15 @@ release-environment = "release"
 | `repository` | required | GitHub repository `OWNER/NAME`; belaypin does not read it from git. |
 | `reviewer` | required | GitHub login that must approve releases. |
 | `release-environment` | `release` | Environment that gates publishing. |
+| `extra-make-targets` | none | Repository-specific public Make targets; they may not reuse a template target name. |
 
-`belaypin audit` reads the settings through the authenticated GitHub CLI
-(`gh auth login`) and reports each deviation:
+`belaypin audit` first checks the `Makefile` offline, then reads the settings
+through the authenticated GitHub CLI (`gh auth login`), and reports each
+deviation:
 
 | Area | Expected |
 | --- | --- |
+| `Makefile` | Every template target, in the template order; each public target (with a `##` help text or `.PHONY`) has both; no other public targets than `extra-make-targets`, which may sit anywhere; `check` runs the template gates in the template order, plus only extra targets. File rules are recipes, not targets. |
 | Repository | Wiki disabled; merged head branches deleted automatically (readable with admin access). |
 | `protect_main` | Active on the default branch; deletion, non-fast-forward, pull request and required status checks (at least one) rules. |
 | `protect_dev` | Active on `refs/heads/dev`; deletion rule. |

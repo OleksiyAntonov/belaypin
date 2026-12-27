@@ -39,6 +39,8 @@ flowchart LR
     trace --> markdown[belaypin.markdown]
     trace --> config
     version --> config
+    cli --> makefile[belaypin.makefile]
+    config --> makefile
     audit --> config
 ```
 
@@ -49,6 +51,7 @@ flowchart LR
 | `belaypin.markdown` | Splitting Markdown table rows and collecting tables. |
 | `belaypin.trace` | `Matrix`: collecting requirements and traces, rendering and checking the matrix. |
 | `belaypin.audit` | Read-only GitHub settings checks through `gh api` GET requests. |
+| `belaypin.makefile` | Offline check of the `Makefile` targets, their order and the `check` gates against the template. |
 | `belaypin.version` | Version parsing, changelog release, sources, lock-file mirrors, bump and release-tag check. |
 
 ## Traceability

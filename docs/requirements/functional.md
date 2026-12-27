@@ -66,6 +66,7 @@ SPDX-License-Identifier: MIT
 | FR-AUD-001 | `belaypin audit` shall read the settings of the repository, maintainer and release environment configured in `[tool.belaypin.audit]` only through read-only GitHub CLI GET requests, report every deviation from FR-AUD-002..003, including failed requests, and name the settings that must be checked by hand. | Repository settings drift silently and are not part of the files. | Medium | T | Verified | STK-001 |
 | FR-AUD-002 | The audit shall require a disabled wiki, automatic deletion of merged head branches, an active `protect_main` ruleset on the default branch with the deletion, non-fast-forward, pull request and non-empty required status checks rules, an active `protect_dev` ruleset on `dev` with the deletion rule, an active tag ruleset on `v*` with the deletion, non-fast-forward and update rules, no bypass actors in these rulesets and no automatic Copilot code review rule. | Protected branches and tags keep history and releases reviewable. | Medium | T | Verified | STK-001, STK-003 |
 | FR-AUD-003 | The audit shall require that the release environment requires review by the configured maintainer, does not let administrators bypass it and deploys only from tags matching `v*`, and that every Dependabot update targets `dev`. | Releases need maintainer approval; updates enter through `dev`. | Medium | T | Verified | STK-001, STK-003 |
+| FR-AUD-004 | Before the GitHub checks, the audit shall require that the repository `Makefile` defines every public target of the template Makefile in the template order, documents every public target with a `##` help text and declares it `.PHONY`, admits other public targets only when listed in `extra-make-targets`, and lets `check` run the template gates in the template order plus only listed extra targets. | Every repository is driven by the same commands, so a renamed or missing target fails before release work starts. | Medium | T | Verified | STK-001 |
 
 ## Reusable workflows
 
@@ -107,6 +108,7 @@ SPDX-License-Identifier: MIT
 | FR-CLI-001..002 | `belaypin.cli`, `belaypin.__main__` | `tests/test_cli.py`, `tests/test_snapshots.py` |
 | FR-AUD-001 | `belaypin.audit.run`, `belaypin.audit.gh_api`, `AuditConfig`, `belaypin.cli` | `tests/test_audit.py` |
 | FR-AUD-002..003 | `belaypin.audit` | `tests/test_audit.py` |
+| FR-AUD-004 | `belaypin.makefile`, `AuditConfig`, `belaypin.cli` | `tests/test_makefile.py`, `tests/test_audit.py`, `tests/test_template.py` |
 | FR-WFL-001..005 | `.github/workflows/reusable-*.yml`, `Makefile` | `tests/test_workflows.py`, `tests/test_template.py`; CI and release runs |
 | FR-TPL-001..002 | `copier.yml`, `template/` | `tests/test_template.py` |
 | FR-TPL-003 | `copier.yml` (`belaypin_version`), `[tool.belaypin.version]` regex source | `tests/test_template.py`, `make version-check` |
