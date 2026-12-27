@@ -11,6 +11,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- `belaypin audit` checks the `Makefile` offline: every template target in the
+  template order, help texts and `.PHONY` declarations, and the `check` gates;
+  repository-specific targets are listed in the new `extra-make-targets` key.
+
 ## [0.3.0] - 2026-12-25
 
 ### Added

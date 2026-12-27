@@ -16,6 +16,7 @@ from belaypin import audit
 from belaypin.cli import main
 from belaypin.config import AuditConfig, ConfigError, load
 from tests.conftest import BASE, Writer
+from tests.test_makefile import write
 
 REPO = "o/r"
 CONFIG = AuditConfig(repository=REPO, reviewer="Maintainer", release_environment="pypi")
@@ -291,6 +292,13 @@ def test_load_audit_defaults(project: Writer) -> None:
     assert config.audit == AuditConfig(repository="o/r", reviewer="a")
 
 
+def test_load_extra_make_targets(project: Writer) -> None:
+    table = 'repository = "o/r"\nreviewer = "a"\nextra-make-targets = ["dev-bundle"]\n'
+    config = load(project(BASE + "\n[tool.belaypin.audit]\n" + table))
+    assert config.audit is not None
+    assert config.audit.extra_make_targets == ("dev-bundle",)
+
+
 @pytest.mark.parametrize(
     ("table", "message"),
     [
@@ -299,6 +307,10 @@ def test_load_audit_defaults(project: Writer) -> None:
         ('repository = "o/r"\nreviewer = "a"\nrelease-environment = "a b"', "invalid name"),
         ('repository = "o/r"', "reviewer"),
         ('repository = "o/r"\nreviewer = "a"\nextra = 1', "extra"),
+        ('repository = "o/r"\nreviewer = "a"\nextra-make-targets = []', "non-empty list"),
+        ('repository = "o/r"\nreviewer = "a"\nextra-make-targets = ["Pin"]', "invalid target"),
+        ('repository = "o/r"\nreviewer = "a"\nextra-make-targets = ["test"]', "invalid target"),
+        ('repository = "o/r"\nreviewer = "a"\nextra-make-targets = ["a", "a"]', "duplicates"),
     ],
 )
 def test_invalid_audit_configuration(project: Writer, table: str, message: str) -> None:
@@ -309,7 +321,7 @@ def test_invalid_audit_configuration(project: Writer, table: str, message: str) 
 def test_cli_audit(
     project: Writer, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    root = project(BASE + AUDIT)
+    root = write(project(BASE + AUDIT))
     monkeypatch.setattr(audit, "gh_api", _api(_answers()))
     assert main(["--root", str(root), "audit"]) == 0
     out = capsys.readouterr().out
@@ -324,7 +336,9 @@ def test_cli_audit_reports_problems(
     answers[f"repos/{REPO}"]["has_wiki"] = True
     monkeypatch.setattr(audit, "gh_api", _api(answers))
     assert main(["--root", str(project(BASE + AUDIT)), "audit"]) == 1
-    assert "belaypin audit: the wiki is enabled" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "belaypin audit: Makefile is missing" in err
+    assert "belaypin audit: the wiki is enabled" in err
 
 
 def test_cli_audit_requires_configuration(

@@ -3,7 +3,9 @@
 #
 # belaypin Makefile contract: the reusable workflows run ci-deps, lint,
 # markdownlint, spell, typecheck, reuse, test, build, traceability-check,
-# version-check, docs and check. Adapt the recipes, keep the target names.
+# version-check, docs and check. Adapt the recipes, keep the target names
+# and order; belaypin audit checks them. List added targets in
+# [tool.belaypin.audit] extra-make-targets.
 .DEFAULT_GOAL := help
 UV ?= uv
 PY ?= 3.14

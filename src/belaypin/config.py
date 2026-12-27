@@ -10,6 +10,8 @@ import re
 import tomllib
 from typing import Any
 
+from belaypin import makefile
+
 PYPROJECT = "pyproject.toml"
 VERSION_KINDS = ("pyproject", "package-json", "json", "regex")
 
@@ -21,6 +23,7 @@ _REPOSITORY_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
 _REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 _LOGIN_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$")
 _ENVIRONMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_TARGET_RE = re.compile(r"^[a-z][a-z0-9-]*$")
 
 
 class ConfigError(Exception):
@@ -130,6 +133,7 @@ class AuditConfig:
     repository: str
     reviewer: str
     release_environment: str = "release"
+    extra_make_targets: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -401,6 +405,9 @@ def _audit(table: _Table) -> AuditConfig:
         repository=table.string("repository"),
         reviewer=table.string("reviewer"),
         release_environment=table.string("release-environment", "release"),
+        extra_make_targets=table.strings("extra-make-targets")
+        if table.data.get("extra-make-targets") is not None
+        else (),
     )
     if not _REPOSITORY_RE.match(config.repository):
         raise ConfigError(f"{table.where}.repository must be OWNER/NAME")
@@ -410,6 +417,11 @@ def _audit(table: _Table) -> AuditConfig:
         raise ConfigError(
             f"{table.where}.release-environment: invalid name {config.release_environment!r}"
         )
+    for target in config.extra_make_targets:
+        if not _TARGET_RE.match(target) or target in makefile.TARGETS:
+            raise ConfigError(f"{table.where}.extra-make-targets: invalid target {target!r}")
+    if len(set(config.extra_make_targets)) != len(config.extra_make_targets):
+        raise ConfigError(f"{table.where}.extra-make-targets has duplicates")
     table.done()
     return config
 

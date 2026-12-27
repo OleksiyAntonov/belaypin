@@ -13,6 +13,7 @@ from copier import run_copy
 import pytest
 import yaml
 
+from belaypin import makefile
 from tests.workflows import CONTRACT, ROOT, check_callers, load, makefile_targets
 
 KINDS = ("python-library", "ha-integration", "lovelace-card")
@@ -111,6 +112,7 @@ def test_render(source: Path, tmp_path: Path, kind: str, license_id: str) -> Non
     }
     assert "reusable-ha-validate.yml" in called or kind == "python-library"
     assert makefile_targets(root / "Makefile") >= CONTRACT
+    assert makefile.check(root) == []
 
 
 def test_release_per_kind(source: Path, tmp_path: Path) -> None:

@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 import sys
 
-from belaypin import __version__, audit, trace, version
+from belaypin import __version__, audit, makefile, trace, version
 from belaypin.config import Config, ConfigError, find_root, load
 
 
@@ -49,7 +49,10 @@ def _parser() -> argparse.ArgumentParser:
         "packages", nargs="*", metavar="PACKAGE", help="imported packages (default: all)"
     )
 
-    sub.add_parser("audit", help="check the GitHub repository settings (read-only, needs gh)")
+    sub.add_parser(
+        "audit",
+        help="check the Makefile targets and the GitHub repository settings (read-only, needs gh)",
+    )
 
     version_parser = sub.add_parser("version", help="show, check or bump the project version")
     actions = version_parser.add_subparsers(dest="action", required=True)
@@ -115,7 +118,8 @@ def _audit(config: Config) -> int:
     if config.audit is None:
         raise ConfigError("tool.belaypin.audit is required for audit")
     sys.stdout.write(f"manual: {audit.MANUAL}\n")
-    if problems := audit.run(config.audit):
+    problems = makefile.check(config.root, config.audit.extra_make_targets)
+    if problems := problems + audit.run(config.audit):
         return _fail("audit", problems)
     sys.stdout.write(f"{config.audit.repository} follows the repository conventions.\n")
     return 0
