@@ -69,7 +69,7 @@ build: ## Bundle the card into dist/[[ bundle ]].js
 test: ## Run the tests with coverage
 	$(UV) run pytest --cov --cov-report=term --cov-report=xml
 
-build: ## Package the integration as dist/[[ package ]].zip for HACS releases
+build: ## Package the integration as dist/[[ package ]].zip for [% if hacs %]HACS [% endif %]releases
 	rm -rf dist
 	mkdir -p dist
 	cd custom_components/[[ package ]] && zip -qr ../../dist/[[ package ]].zip . -x '__pycache__/*'

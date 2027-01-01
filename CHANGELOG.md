@@ -11,6 +11,17 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+### Added
+
+- Template question `hacs` (Home Assistant kinds, default yes). Answer no for
+  a card shipped inside its integration or an integration not listed in HACS:
+  the card gets no `validate.yml`, the integration's caller runs only
+  hassfest. Existing projects: `copier update --data hacs=false`.
+- `reusable-ha-validate.yml` input `hacs` (default `true`); `category` is
+  required only when the HACS validation runs.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

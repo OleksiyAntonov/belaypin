@@ -53,7 +53,7 @@ when `package-lock.json` exists, its npm cache is used.
 | `reusable-release-build.yml` | `release build` | `python-version`, `node-version`, `dist`, `docs` |
 | `reusable-publish.yml` | `approve`, `github-release`, `docs` | `approval-environment`, `files` |
 | `reusable-codeql.yml` | `Analyze (<language>)` | `languages` (JSON list) |
-| `reusable-ha-validate.yml` | `hassfest`, `hacs` | `category`, `hassfest` |
+| `reusable-ha-validate.yml` | `hassfest`, `hacs` | `category`, `hacs`, `hassfest` |
 
 GitHub names the checks `<caller job> / <job>`, for example `ci / lint`.
 Required status checks in rulesets must use these names.
@@ -108,13 +108,17 @@ Callers grant the permissions the called jobs need: `contents: write`,
 ## Home Assistant profile
 
 `reusable-ha-validate.yml` is an optional profile: it runs the HACS validation
-for `category` (`integration` or `plugin`) and, with `hassfest: true`,
-hassfest. The core workflows contain no domain-specific steps.
+for `category` (`integration` or `plugin`) unless `hacs: false` and, with
+`hassfest: true`, hassfest. The core workflows contain no domain-specific
+steps.
 
 The template renders the caller `validate.yml` for the kinds
 `ha-integration` (`category: integration`, `hassfest: true`) and
 `lovelace-card` (`category: plugin`). It runs on pushes to `main`, pull
-requests, weekly and on demand.
+requests, weekly and on demand. When the answer `hacs` is `false`, an
+integration's caller sets `hacs: false` and runs only hassfest, and a card
+gets no `validate.yml`; `copier update` then removes the HACS check. Also
+remove `validate / hacs` from the required status checks of the rulesets.
 
 The rest of the profile is configuration of the core commands:
 
