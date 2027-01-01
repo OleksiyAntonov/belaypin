@@ -114,5 +114,5 @@ year:
 # version bump keeps it equal to the package version.
 belaypin_version:
   type: str
-  default: "0.5.0"
+  default: "0.6.0"
   when: false

@@ -9,7 +9,7 @@ SPDX-License-Identifier: MIT
 | --- | --- |
 | Document | Requirements traceability matrix (bidirectional traceability) |
 | Product | `weather-station` sample service |
-| Author | Oleksiy Antonov |
+| Author | Max Mustermann |
 | Related | [Requirements overview](index.md), [Design](../design.md) |
 
 ```{note}

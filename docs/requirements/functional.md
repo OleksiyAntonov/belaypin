@@ -11,7 +11,7 @@ SPDX-License-Identifier: MIT
 | Product | `belaypin` package and CLI |
 | Version | 0.1.2 |
 | Author | Oleksiy Antonov |
-| ID prefixes | `FR-CFG`, `FR-TRC`, `FR-VER`, `FR-CLI`, `FR-AUD`, `FR-WFL`, `FR-TPL` |
+| ID prefixes | `FR-CFG`, `FR-TRC`, `FR-VER`, `FR-CLI`, `FR-AUD`, `FR-VND`, `FR-WFL`, `FR-TPL` |
 | Related | [Requirements overview](index.md), [Design](../design.md) |
 
 ## Configuration
@@ -56,7 +56,7 @@ SPDX-License-Identifier: MIT
 
 | ID | Requirement | Rationale | Prio | Verif. | Status | Source |
 | --- | --- | --- | --- | --- | --- | --- |
-| FR-CLI-001 | belaypin shall provide the `belaypin` console script and `python -m belaypin` with the subcommands `trace`, `pull`, `version` and `audit`, and the `--version` option. | Same interface locally, in Make and in CI. | High | T | Verified | STK-001 |
+| FR-CLI-001 | belaypin shall provide the `belaypin` console script and `python -m belaypin` with the subcommands `trace`, `pull`, `version`, `audit` and `vendor`, and the `--version` option. | Same interface locally, in Make and in CI. | High | T | Verified | STK-001 |
 | FR-CLI-002 | belaypin shall exit with 0 on success and 1 on any reported problem, writing each problem as one `belaypin <command>: <problem>` line to standard error. | Gates and humans read the same output. | High | T | Verified | STK-002 |
 
 ## Repository audit
@@ -67,6 +67,14 @@ SPDX-License-Identifier: MIT
 | FR-AUD-002 | The audit shall require a disabled wiki, automatic deletion of merged head branches, an active `protect_main` ruleset on the default branch with the deletion, non-fast-forward, pull request and non-empty required status checks rules, an active `protect_dev` ruleset on `dev` with the deletion rule, an active tag ruleset on `v*` with the deletion, non-fast-forward and update rules, no bypass actors in these rulesets and no automatic Copilot code review rule. | Protected branches and tags keep history and releases reviewable. | Medium | T | Verified | STK-001, STK-003 |
 | FR-AUD-003 | The audit shall require that the release environment requires review by the configured maintainer, does not let administrators bypass it and deploys only from tags matching `v*`, and that every Dependabot update targets `dev`. | Releases need maintainer approval; updates enter through `dev`. | Medium | T | Verified | STK-001, STK-003 |
 | FR-AUD-004 | Before the GitHub checks, the audit shall require that the repository `Makefile` defines every public target of the template Makefile in the template order, documents every public target with a `##` help text and declares it `.PHONY`, admits other public targets only when listed in `extra-make-targets`, and lets `check` run the template gates in the template order plus only listed extra targets. | Every repository is driven by the same commands, so a renamed or missing target fails before release work starts. | Medium | T | Verified | STK-001 |
+
+## Vendored release assets
+
+| ID | Requirement | Rationale | Prio | Verif. | Status | Source |
+| --- | --- | --- | --- | --- | --- | --- |
+| FR-VND-001 | Each `[[tool.belaypin.vendor]]` table shall name a vendored file by a unique `name` and give the GitHub `repository` (OWNER/NAME), the release `asset` file name, the relative destination `file`, the relative JSON `lock` file and optional `[[versions]]` tables, each a relative `file` and a `pattern` with exactly one group that records the vendored version. Names, files and lock files shall be unique and distinct. | A repository that ships another project's release build pins it declaratively instead of with its own script. | Medium | T | Verified | STK-001, STK-005 |
+| FR-VND-002 | `belaypin vendor pull NAME VERSION` shall read release `vVERSION` of the repository through the GitHub REST API over HTTPS and require exactly one asset with the configured name, a published `sha256:` digest and the download URL `https://github.com/OWNER/NAME/releases/download/vVERSION/ASSET`. It shall download the asset, require its SHA-256 to equal the digest and only then write the file, the lock file `{version, url, sha256}` and every version pattern. It shall write nothing on any error and shall not commit. | Only the exact reviewed release build enters the repository, and its version is recorded wherever the project needs it. | Medium | T | Verified | STK-002, STK-005 |
+| FR-VND-003 | `belaypin vendor check` and `belaypin version check` shall report, offline, every vendored file that is missing or whose SHA-256 differs from its lock, a lock that is not exactly `version`, `url` and `sha256` strings, a lock version that is not `MAJOR.MINOR.PATCH` or a URL that differs from the configured asset of that version, and every version pattern that does not match exactly once or records another version. | An edited or stale vendored file fails CI before release. | Medium | T | Verified | STK-002 |
 
 ## Reusable workflows
 
@@ -110,6 +118,9 @@ SPDX-License-Identifier: MIT
 | FR-AUD-001 | `belaypin.audit.run`, `belaypin.audit.gh_api`, `AuditConfig`, `belaypin.cli` | `tests/test_audit.py` |
 | FR-AUD-002..003 | `belaypin.audit` | `tests/test_audit.py` |
 | FR-AUD-004 | `belaypin.makefile`, `AuditConfig`, `belaypin.cli` | `tests/test_makefile.py`, `tests/test_audit.py`, `tests/test_template.py` |
+| FR-VND-001 | `Vendor`, `belaypin.config` | `tests/test_vendor.py` |
+| FR-VND-002 | `belaypin.vendor.pull`, `belaypin.cli` | `tests/test_vendor.py` |
+| FR-VND-003 | `belaypin.vendor.check`, `Project.check`, `belaypin.cli` | `tests/test_vendor.py` |
 | FR-WFL-001..005 | `.github/workflows/reusable-*.yml`, `Makefile` | `tests/test_workflows.py`, `tests/test_template.py`; CI and release runs |
 | FR-TPL-001..002 | `copier.yml`, `template/` | `tests/test_template.py` |
 | FR-TPL-004 | `copier.yml` (`hacs`), `template/.github/workflows/` validate caller, `reusable-ha-validate.yml` (`hacs` input) | `tests/test_template.py` |

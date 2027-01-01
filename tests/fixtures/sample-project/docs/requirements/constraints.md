@@ -10,7 +10,7 @@ SPDX-License-Identifier: MIT
 | Document | Constraints |
 | Product | `weather-station` sample service |
 | Version | 0.1.0 |
-| Author | Oleksiy Antonov |
+| Author | Max Mustermann |
 | ID prefixes | `CON-STN` |
 | Related | [Requirements overview](index.md), [Design](../design.md) |
 

@@ -8,7 +8,7 @@ version = "0"
 
 [tool.belaypin]
 product = "`weather-station` sample service"
-author = "Oleksiy Antonov"
+author = "Max Mustermann"
 copyright = "2026 Oleksiy Antonov"
 license = "MIT"
 

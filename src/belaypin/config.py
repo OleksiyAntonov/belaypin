@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
-"""Load and validate ``[tool.belaypin]`` of ``pyproject.toml`` (FR-CFG-001..002, FR-AUD-001)."""
+"""Load and validate ``[tool.belaypin]`` of ``pyproject.toml``.
+
+Requirements: FR-CFG-001..002, FR-AUD-001, FR-VND-001.
+"""
 
 from __future__ import annotations
 
@@ -24,6 +27,7 @@ _REF_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
 _LOGIN_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?$")
 _ENVIRONMENT_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _TARGET_RE = re.compile(r"^[a-z][a-z0-9-]*$")
+_ASSET_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class ConfigError(Exception):
@@ -137,6 +141,30 @@ class AuditConfig:
 
 
 @dataclass(frozen=True)
+class VersionPattern:
+    """A file whose single ``pattern`` match records the version of a vendored asset."""
+
+    file: str
+    pattern: str
+
+
+@dataclass(frozen=True)
+class Vendor:
+    """A file copied from an asset of a GitHub release, pinned by a lock file."""
+
+    name: str
+    repository: str
+    asset: str
+    file: str
+    lock: str
+    versions: tuple[VersionPattern, ...] = ()
+
+    def url(self, version: str) -> str:
+        """Download URL of the asset of release ``v<version>``."""
+        return f"https://github.com/{self.repository}/releases/download/v{version}/{self.asset}"
+
+
+@dataclass(frozen=True)
 class Config:
     """The complete project configuration."""
 
@@ -148,6 +176,7 @@ class Config:
     trace: TraceConfig | None
     version: VersionConfig | None
     audit: AuditConfig | None = None
+    vendor: tuple[Vendor, ...] = ()
 
 
 class _Table:
@@ -426,6 +455,44 @@ def _audit(table: _Table) -> AuditConfig:
     return config
 
 
+def _vendor(table: _Table) -> Vendor:
+    name = table.string("name")
+    if not _TARGET_RE.match(name):
+        raise ConfigError(f"{table.where}.name: invalid name {name!r}")
+    versions = []
+    for item in table.tables("versions", required=False):
+        versions.append(VersionPattern(_relative(item, "file"), _one_group(item, "pattern")))
+        item.done()
+    vendor = Vendor(
+        name=name,
+        repository=table.string("repository"),
+        asset=table.string("asset"),
+        file=_relative(table, "file"),
+        lock=_relative(table, "lock"),
+        versions=tuple(versions),
+    )
+    if not _REPOSITORY_RE.match(vendor.repository):
+        raise ConfigError(f"{table.where}.repository must be OWNER/NAME")
+    if not _ASSET_RE.match(vendor.asset):
+        raise ConfigError(f"{table.where}.asset: invalid file name {vendor.asset!r}")
+    if vendor.lock == vendor.file:
+        raise ConfigError(f"{table.where}.lock must differ from file")
+    table.done()
+    return vendor
+
+
+def _vendors(tool: _Table) -> tuple[Vendor, ...]:
+    vendors = tuple(_vendor(item) for item in tool.tables("vendor", required=False))
+    for key in ("name", "file", "lock"):
+        values = [getattr(vendor, key) for vendor in vendors]
+        if len(set(values)) != len(values):
+            raise ConfigError(f"tool.belaypin.vendor: a {key} is used twice")
+    paths = [path for vendor in vendors for path in (vendor.file, vendor.lock)]
+    if len(set(paths)) != len(paths):
+        raise ConfigError("tool.belaypin.vendor: a file is also used as a lock")
+    return vendors
+
+
 def load(root: Path) -> Config:
     """Read the configuration of the project in ``root``."""
     data = _read_toml(root / PYPROJECT)
@@ -446,6 +513,7 @@ def load(root: Path) -> Config:
         if version is None
         else _version(version, project_name if isinstance(project_name, str) else product),
         audit=None if audit is None else _audit(audit),
+        vendor=_vendors(tool),
     )
     tool.done()
     return config
