@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 [project]
 name = "belaypin"
-version = "0.5.0"
+version = "0.6.0"
 description = "Requirements traceability, release versioning and a unified development process for repositories"
 readme = "README.md"
 license = "MIT"
@@ -79,7 +79,7 @@ stakeholders = "index.md"
 [[tool.belaypin.trace.documents]]
 file = "functional.md"
 title = "Functional"
-prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI", "FR-AUD", "FR-WFL", "FR-TPL"]
+prefixes = ["FR-CFG", "FR-TRC", "FR-VER", "FR-CLI", "FR-AUD", "FR-VND", "FR-WFL", "FR-TPL"]
 
 [[tool.belaypin.trace.documents]]
 file = "non-functional.md"

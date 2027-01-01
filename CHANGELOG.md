@@ -11,6 +11,23 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
+### Added
+
+- `belaypin vendor pull NAME VERSION` pins a file from a GitHub release asset
+  configured in `[[tool.belaypin.vendor]]`: it verifies the SHA-256 digest
+  GitHub publishes for the asset, then writes the file, a JSON lock file and
+  the configured version patterns together. `belaypin vendor check` and
+  `belaypin version check` detect a vendored file that no longer matches its
+  lock (FR-VND-001..003).
+
+### Changed
+
+- Documentation examples and test data use fictitious identities such as
+  Max Mustermann instead of real people, accounts or repositories
+  (NFR-DOC-001).
+
 ## [0.5.0] - 2027-01-01
 
 ### Added

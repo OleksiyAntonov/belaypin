@@ -18,6 +18,7 @@ from pathlib import Path
 import re
 from typing import Any
 
+from belaypin import vendor
 from belaypin.config import Config, Pin, VersionConfig, VersionSource
 
 PARTS = ("major", "minor", "patch")
@@ -266,6 +267,7 @@ class Project:
         ]
         self.changelog = config.root / self.settings.changelog
         self.pins = [_Pin(config.root, pin) for pin in self.settings.pins]
+        self.config = config
 
     def read(self) -> str:
         """Return the version of the authoritative (first) source."""
@@ -294,6 +296,7 @@ class Project:
             problems += file.lock_problems(version)
         for pin in self.pins:
             problems += pin.problems()
+        problems += vendor.check(self.config)
         if not self.changelog.is_file():
             problems.append(f"{self.settings.changelog}: missing")
         else:

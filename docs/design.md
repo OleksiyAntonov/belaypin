@@ -23,8 +23,10 @@ SPDX-License-Identifier: MIT
   Configuration is read with `tomllib`; Markdown tables are parsed by a small
   dedicated parser.
 - **Edit nothing unexpected** ([NFR-SAFE-001](requirements/non-functional.md)).
-  Only `trace`, `pull`, `version bump` and `version pin` write files; nothing
-  runs git and only `pull` uses the network.
+  Only `trace`, `pull`, `version bump`, `version pin` and `vendor pull` write
+  files; nothing runs git and only `pull` and `vendor pull` use the network.
+  `vendor pull` writes a release asset only after verifying the SHA-256 digest
+  GitHub publishes for it.
 - **Self-application** ([NFR-SELF-001](requirements/non-functional.md)). The
   repository is configured with its own `[tool.belaypin]` table.
 
@@ -42,6 +44,9 @@ flowchart LR
     cli --> makefile[belaypin.makefile]
     config --> makefile
     audit --> config
+    cli --> vendor[belaypin.vendor]
+    version --> vendor
+    vendor --> config
 ```
 
 | Module | Responsibility |
@@ -52,6 +57,7 @@ flowchart LR
 | `belaypin.trace` | `Matrix`: collecting requirements and traces, rendering and checking the matrix. |
 | `belaypin.audit` | Read-only GitHub settings checks through `gh api` GET requests. |
 | `belaypin.makefile` | Offline check of the `Makefile` targets, their order and the `check` gates against the template. |
+| `belaypin.vendor` | Pinning GitHub release assets with digest verification and offline lock checks. |
 | `belaypin.version` | Version parsing, changelog release, sources, lock-file mirrors, bump and release-tag check. |
 
 ## Traceability
@@ -95,6 +101,17 @@ each source with a targeted replacement that preserves the file format.
 Dependency pins tie a system to the library version it was verified with:
 `Project.check` compares each pin with the installed distribution, and
 `Project.pin` rewrites the pin's single pattern group with that version.
+
+## Vendored release assets
+
+`vendor.pull` ([FR-VND-002](requirements/functional.md)) resolves the release
+through the GitHub REST API, requires the asset's published `sha256:` digest
+and its standard download URL, downloads the asset and compares digests. It
+prepares every version-pattern replacement before writing, so a missing
+pattern leaves the repository untouched. `vendor.check`
+([FR-VND-003](requirements/functional.md)) needs no network; `Project.check`
+includes it, so the existing `version-check` gate covers vendored files
+without a new Makefile contract target.
 
 ## Workflows and template
 

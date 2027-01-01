@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
-"""Command-line interface of belaypin (FR-CLI-001..002, FR-AUD-001)."""
+"""Command-line interface of belaypin (FR-CLI-001..002, FR-AUD-001, FR-VND-002..003)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 import sys
 
-from belaypin import __version__, audit, makefile, trace, version
+from belaypin import __version__, audit, makefile, trace, vendor, version
 from belaypin.config import Config, ConfigError, find_root, load
 
 
@@ -53,6 +53,17 @@ def _parser() -> argparse.ArgumentParser:
         "audit",
         help="check the Makefile targets and the GitHub repository settings (read-only, needs gh)",
     )
+
+    vendor_parser = sub.add_parser(
+        "vendor", help="pin files from GitHub release assets or check them against their locks"
+    )
+    vendor_actions = vendor_parser.add_subparsers(dest="action", required=True)
+    vendor_pull = vendor_actions.add_parser(
+        "pull", help="download, verify and pin release VERSION of the vendored asset NAME"
+    )
+    vendor_pull.add_argument("name", metavar="NAME")
+    vendor_pull.add_argument("version", metavar="VERSION", help="MAJOR.MINOR.PATCH, optional v")
+    vendor_actions.add_parser("check", help="fail unless every vendored file matches its lock")
 
     version_parser = sub.add_parser("version", help="show, check or bump the project version")
     actions = version_parser.add_subparsers(dest="action", required=True)
@@ -114,6 +125,18 @@ def _pull(config: Config, packages: list[str]) -> int:
     return 0
 
 
+def _vendor(args: argparse.Namespace, config: Config) -> int:
+    if args.action == "pull":
+        sys.stdout.write(f"{vendor.pull(config, args.name, args.version)}\nNothing committed.\n")
+        return 0
+    if not config.vendor:
+        raise vendor.VendorError("no [[tool.belaypin.vendor]] configured")
+    if problems := vendor.check(config):
+        return _fail("vendor", problems)
+    sys.stdout.write("Vendored files match their locks.\n")
+    return 0
+
+
 def _audit(config: Config) -> int:
     if config.audit is None:
         raise ConfigError("tool.belaypin.audit is required for audit")
@@ -145,6 +168,7 @@ def main(argv: list[str] | None = None) -> int:
             "trace": lambda: _trace(args, config),
             "pull": lambda: _pull(config, args.packages),
             "audit": lambda: _audit(config),
+            "vendor": lambda: _vendor(args, config),
             "version": lambda: _version(args, version.Project(config)),
         }
         return commands[args.command]()
@@ -154,6 +178,8 @@ def main(argv: list[str] | None = None) -> int:
         return _fail("version", [str(err)])
     except trace.TraceabilityError as err:
         return _fail("pull", [str(err)])
+    except vendor.VendorError as err:
+        return _fail("vendor", [str(err)])
 
 
 if __name__ == "__main__":  # pragma: no cover

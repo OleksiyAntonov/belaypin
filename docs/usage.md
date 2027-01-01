@@ -19,6 +19,8 @@ SPDX-License-Identifier: MIT
 | `belaypin version pin` | Set every dependency pin to the installed package version. |
 | `belaypin version bump major\|minor\|patch` | Move *Unreleased* into a dated section and update every version source. |
 | `git tag --list \| belaypin version release-tag vX.Y.Z` | Fail unless the tag matches the version and is the latest release tag. |
+| `belaypin vendor pull NAME VERSION` | Download release `vVERSION` of the vendored asset `NAME`, verify its published SHA-256 digest and write the file, its lock and its version patterns. |
+| `belaypin vendor check` | Fail unless every vendored file matches its lock and version patterns; offline, also part of `version check`. |
 | `belaypin audit` | Check the GitHub repository settings against the conventions (read-only, needs `gh`). |
 | `belaypin --version` | Print the belaypin version. |
 
@@ -28,18 +30,18 @@ belaypin uses the nearest directory at or above the working directory whose
 same way. Every command exits with 0 on success and 1 on a problem, printing
 one `belaypin <command>: <problem>` line per problem to standard error.
 
-belaypin never commits, tags or pushes. Only `pull` (HTTPS downloads) and
-`audit` (read-only `gh api` GET requests) access the network.
+belaypin never commits, tags or pushes. Only `pull` and `vendor pull` (HTTPS
+downloads) and `audit` (read-only `gh api` GET requests) access the network.
 
 ## Configuration
 
-Example from this repository's `pyproject.toml`:
+Example `pyproject.toml` of a fictitious project:
 
 ```toml
 [tool.belaypin]
-product = "`belaypin` package and CLI"
-author = "Oleksiy Antonov"
-copyright = "2026 Oleksiy Antonov"
+product = "`widgetlib` package"
+author = "Max Mustermann"
+copyright = "2026 Max Mustermann"
 license = "MIT"
 
 [tool.belaypin.trace]
@@ -76,6 +78,7 @@ Unknown keys are errors.
 | `trace` | no | Enables `belaypin trace`. |
 | `version` | no | Enables `belaypin version`. |
 | `audit` | no | Enables `belaypin audit`. |
+| `vendor` | no | Array of vendored release assets for `belaypin vendor`. |
 
 ### `[tool.belaypin.trace]`
 
@@ -205,6 +208,59 @@ package = "widgetlib"
 file = "manifest.json"
 pattern = '"widgetlib==([^"]*)"'
 ```
+
+### `[[tool.belaypin.vendor]]`
+
+A repository that ships a file built by another repository, for example a
+Home Assistant integration that serves the build of its Lovelace card, pins
+that file to a GitHub release instead of copying it by hand:
+
+```toml
+[[tool.belaypin.vendor]]
+name = "example-card"
+repository = "max-mustermann/example-card"
+asset = "example-card.js"
+file = "custom_components/example/www/example-card.js"
+lock = "card.lock.json"
+
+[[tool.belaypin.vendor.versions]]
+file = "custom_components/example/const.py"
+pattern = 'CARD_VERSION: Final = "([^"]*)"'
+```
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `name` | required | Unique lowercase name (`a-z`, digits, `-`) used on the command line. |
+| `repository` | required | GitHub repository `OWNER/NAME` that publishes the release. |
+| `asset` | required | File name of the release asset. |
+| `file` | required | Relative path the asset is written to. |
+| `lock` | required | Relative path of the JSON lock file. |
+| `versions` | none | Tables of a relative `file` and a `pattern` with exactly one group; the group records the vendored version. |
+
+`belaypin vendor pull NAME VERSION` (`VERSION` is `MAJOR.MINOR.PATCH`, an
+optional `v` is ignored) reads release `vVERSION` through the GitHub REST API.
+The release must contain the asset with a `sha256:` digest, which GitHub
+publishes for every uploaded asset, and the standard download URL. The
+download must match the digest. Only then does belaypin write the file, the
+lock file and every version pattern; on any error it writes nothing. The lock
+file records what was pinned:
+
+```json
+{
+  "version": "1.2.0",
+  "url": "https://github.com/max-mustermann/example-card/releases/download/v1.2.0/example-card.js",
+  "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+}
+```
+
+`belaypin vendor check` and `belaypin version check` verify offline that
+each vendored file still has the locked SHA-256, that the lock URL belongs to
+the configured asset of the locked version and that every version pattern
+matches once and records the locked version. CI therefore fails on a
+hand-edited or partially updated vendored file. To update, run `vendor pull`
+with the new version and review the diff; nothing is committed. Expose it
+through a repository-specific Make target listed in `extra-make-targets`, for
+example `sync-card`.
 
 ### `[tool.belaypin.audit]`
 
