@@ -1,17 +1,21 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
 #
-# Reusable Home Assistant profile: HACS validation and, for integrations,
-# hassfest. See docs/workflows.md.
+# Reusable Home Assistant profile: HACS validation (optional) and, for
+# integrations, hassfest. See docs/workflows.md.
 name: belaypin Home Assistant validation
 
 on:
   workflow_call:
     inputs:
       category:
-        description: HACS category, for example integration or plugin.
+        description: HACS category, for example integration or plugin; required when hacs is true.
         type: string
-        required: true
+        default: ""
+      hacs:
+        description: Run the HACS validation.
+        type: boolean
+        default: true
       hassfest:
         description: Also run hassfest (integrations).
         type: boolean
@@ -31,8 +35,14 @@ jobs:
 
   hacs:
     name: hacs
+    if: inputs.hacs
     runs-on: ubuntu-latest
     steps:
+      - name: Check the category
+        if: inputs.category == ''
+        run: |
+          echo "::error::category is required when hacs is true"
+          exit 1
       - uses: hacs/action@22.5.0
         with:
           category: ${{ inputs.category }}

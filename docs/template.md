@@ -16,7 +16,8 @@ uvx copier copy gh:OleksiyAntonov/belaypin my-project
 
 Copier asks for the project name, repository, description, kind, the PyPI
 distribution (libraries), the import package or integration domain, the card
-bundle name (cards), the release environment, license, author, GitHub owner
+bundle name (cards), whether the project is distributed through HACS
+(Home Assistant kinds), the release environment, license, author, GitHub owner
 and the first copyright year. The answers are stored in
 `.copier-answers.yml`.
 
@@ -28,7 +29,8 @@ merges template changes with local edits:
 - `AGENTS.md`, `CODE_OF_CONDUCT.md`, `.github/CODEOWNERS`
 - `.github/pull_request_template.md`, `.github/dependabot.yml`
 - `.github/workflows/ci.yml`, `codeql.yml`, `release.yml` and, for Home
-  Assistant kinds, `validate.yml`
+  Assistant kinds, `validate.yml` (a card distributed without HACS, answer
+  `hacs: false`, has none)
 
 Starter files are created only when missing; afterwards the project owns them:
 

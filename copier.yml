@@ -74,6 +74,15 @@ bundle:
   default: "[[ repository | regex_replace('^ha-', '') ]]"
   when: "[[ kind == 'lovelace-card' ]]"
 
+hacs:
+  type: bool
+  help: >-
+    Distribute through HACS? Answer no for a card shipped inside its
+    integration or an integration not listed in HACS; this removes the HACS
+    validation (an integration keeps hassfest).
+  default: true
+  when: "[[ kind != 'python-library' ]]"
+
 release_environment:
   type: str
   help: GitHub environment with the required maintainer review that gates publishing
@@ -105,5 +114,5 @@ year:
 # version bump keeps it equal to the package version.
 belaypin_version:
   type: str
-  default: "0.4.0"
+  default: "0.5.0"
   when: false

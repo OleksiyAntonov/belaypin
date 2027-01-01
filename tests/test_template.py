@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Oleksiy Antonov
 # SPDX-License-Identifier: MIT
-"""Tests of the Copier template (FR-TPL-001..003)."""
+"""Tests of the Copier template (FR-TPL-001..004)."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from tests.workflows import CONTRACT, ROOT, check_callers, load, makefile_target
 KINDS = ("python-library", "ha-integration", "lovelace-card")
 LICENSES = ("MIT", "Apache-2.0")
 RELEASE = ".github/workflows/release.yml"
+VALIDATE = ".github/workflows/validate.yml"
 SPDX = "SPDX-" + "License-Identifier"
 
 COMMON = {
@@ -68,13 +69,14 @@ def source(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return path
 
 
-def render(source: Path, target: Path, kind: str, license_id: str = "MIT") -> Path:
+def render(source: Path, target: Path, kind: str, license_id: str = "MIT", **extra: object) -> Path:
     data = {
         "project_name": "Widget Kit",
         "repository": "ha-widget-kit",
         "description": "A demo project.",
         "kind": kind,
         "license": license_id,
+        **extra,
     }
     run_copy(str(source), target, data=data, defaults=True, overwrite=True, quiet=True)
     return target
@@ -127,6 +129,34 @@ def test_release_per_kind(source: Path, tmp_path: Path) -> None:
     }
     ci = load(tmp_path / "card" / ".github/workflows/ci.yml")
     assert ci["jobs"]["ci"]["with"] == {"tracked": "dist/widget-kit.js"}
+
+
+def test_validate_per_kind_and_hacs(source: Path, tmp_path: Path) -> None:
+    integration = load(render(source, tmp_path / "int", "ha-integration") / VALIDATE)
+    assert integration["jobs"]["validate"]["with"] == {"category": "integration", "hassfest": True}
+    card = load(render(source, tmp_path / "card", "lovelace-card") / VALIDATE)
+    assert card["jobs"]["validate"]["with"] == {"category": "plugin"}
+    root = render(source, tmp_path / "int-core", "ha-integration", hacs=False)
+    assert load(root / VALIDATE)["jobs"]["validate"]["with"] == {"hacs": False, "hassfest": True}
+    check_callers(load(root / VALIDATE), version=version())
+    assert "for HACS releases" not in (root / "Makefile").read_text("utf-8")
+    assert "hacs: false" in (root / ".copier-answers.yml").read_text("utf-8")
+    root = render(source, tmp_path / "card-bundled", "lovelace-card", hacs=False)
+    assert files(root) == COMMON | {".github/instructions/typescript.instructions.md"}
+    assert makefile.check(root) == []
+
+
+def test_validate_workflow_runs_hacs_on_request() -> None:
+    workflow = load(ROOT / ".github/workflows/reusable-ha-validate.yml")
+    declared = workflow["on"]["workflow_call"]["inputs"]
+    assert declared["hacs"] == {
+        "description": "Run the HACS validation.",
+        "type": "boolean",
+        "default": True,
+    }
+    assert "required" not in declared["category"]
+    assert workflow["jobs"]["hacs"]["if"] == "inputs.hacs"
+    assert workflow["jobs"]["hassfest"]["if"] == "inputs.hassfest"
 
 
 def test_starter_files_are_kept(source: Path, tmp_path: Path) -> None:

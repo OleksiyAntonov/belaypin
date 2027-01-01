@@ -76,7 +76,7 @@ SPDX-License-Identifier: MIT
 | FR-WFL-002 | belaypin shall provide a reusable release-build workflow that fails unless it runs for the latest release tag of the project version on `main` and every requirement is verified, then runs `make check` and hands the `dist` and documentation artifacts to the publishing jobs. | One release gate for every repository. | High | T, I | Verified | STK-003 |
 | FR-WFL-003 | belaypin shall provide a reusable publish workflow that, after approval in a configurable GitHub environment or after the caller's own approved publishing job, creates the GitHub release with the built files and deploys the documentation site. | Every publishing step waits for maintainer approval; PyPI Trusted Publishing must stay in the caller. | High | T, I | Verified | STK-003, STK-005 |
 | FR-WFL-004 | belaypin shall provide a reusable CodeQL workflow for a configurable list of languages that need no build. | Same code scanning everywhere. | Medium | T, I | Verified | STK-001 |
-| FR-WFL-005 | belaypin shall provide an optional Home Assistant profile workflow that runs the HACS validation for a given category and, on request, hassfest. | Domain checks stay out of the core (CON-003). | Low | T, I | Verified | STK-001 |
+| FR-WFL-005 | belaypin shall provide an optional Home Assistant profile workflow that runs, on request, the HACS validation for a given category (by default) and hassfest. | Domain checks stay out of the core (CON-003). | Low | T, I | Verified | STK-001 |
 
 ## Project template
 
@@ -84,6 +84,7 @@ SPDX-License-Identifier: MIT
 | --- | --- | --- | --- | --- | --- | --- |
 | FR-TPL-001 | belaypin shall provide a Copier template that renders, for the kinds Python library, Home Assistant integration and Lovelace card and the licenses MIT and Apache-2.0, the agent instructions, contribution and security policies, code of conduct, pull request template, Dependabot configuration, spelling and REUSE configuration, a Makefile implementing the contract and the callers of the reusable workflows, each file with SPDX headers of the chosen license. | New and existing repositories start from the same process files. | High | T | Verified | STK-001 |
 | FR-TPL-002 | The template shall create the starter files (contribution and security policies, Copilot and path-specific instructions, spelling and REUSE configuration, Makefile) only when they are missing, and shall keep all other files updatable with `copier update`. | Projects own their specific rules; shared files keep following the template. | High | T | Verified | STK-001, STK-004 |
+| FR-TPL-004 | For the Home Assistant kinds, the template shall ask whether the project is distributed through HACS (default yes). When it is not, the template shall render no HACS validation: an integration keeps a `validate.yml` caller running only hassfest, and a card gets no `validate.yml`. | HACS requires a card that depends only on one integration of the same author to ship inside that integration; `copier update` must not restore its HACS check. | Medium | T | Verified | STK-001, STK-004 |
 | FR-TPL-003 | The workflow callers rendered by the template shall pin the reusable workflows of the belaypin release that contains the template, and `belaypin version bump` shall keep that pin equal to the package version. | Updates arrive as reviewed releases, never from a moving branch. | High | T | Verified | STK-005 |
 
 ## Traceability
@@ -111,4 +112,5 @@ SPDX-License-Identifier: MIT
 | FR-AUD-004 | `belaypin.makefile`, `AuditConfig`, `belaypin.cli` | `tests/test_makefile.py`, `tests/test_audit.py`, `tests/test_template.py` |
 | FR-WFL-001..005 | `.github/workflows/reusable-*.yml`, `Makefile` | `tests/test_workflows.py`, `tests/test_template.py`; CI and release runs |
 | FR-TPL-001..002 | `copier.yml`, `template/` | `tests/test_template.py` |
+| FR-TPL-004 | `copier.yml` (`hacs`), `template/.github/workflows/` validate caller, `reusable-ha-validate.yml` (`hacs` input) | `tests/test_template.py` |
 | FR-TPL-003 | `copier.yml` (`belaypin_version`), `[tool.belaypin.version]` regex source | `tests/test_template.py`, `make version-check` |
